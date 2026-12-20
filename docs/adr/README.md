@@ -10,5 +10,6 @@ This directory records JQT's accepted architectural and language-specification d
 | [ADR-0004](0004-missing-values-type-coercion-and-errors.md) | Missing Values, Type Coercion, and Error Policy | Accepted | §10.1–§10.4, §13 #10, #14 |
 | [ADR-0005](0005-stdlib-extensions-and-execution-model.md) | Standard Library, Extensions, and Execution Model | Accepted | §7, §10.6–§10.7, §13 #11–#13 |
 | [ADR-0006](0006-demo-site-architecture.md) | GitHub Pages Demo Site Architecture | Accepted | [`demo-site-strategy.md`](../plans/demo-site-strategy.md), #6, #7 |
+| [ADR-0007](0007-runtime-language-and-tooling.md) | Runtime Language, Package Layout, and Tooling | Accepted | #7, ADR-0005, ADR-0006 |
 
 Source interview: [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md).
