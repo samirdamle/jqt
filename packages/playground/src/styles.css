@@ -312,15 +312,6 @@ textarea,
   margin-bottom: 24px;
 }
 
-.eyebrow {
-  margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-}
-
 h2 {
   margin: 0 0 8px;
   font-size: clamp(1.5rem, 2.8vw, 2.05rem);
