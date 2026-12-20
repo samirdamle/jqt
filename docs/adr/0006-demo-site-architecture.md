@@ -18,6 +18,7 @@ JQT needs a public GitHub Pages demo and playground to explain the specification
 5. **Zero-backend sharing:** Encode shareable playground state (`input`, `query`, `mode`, `execution`) in the URL fragment (`#...`) using compressed base64url with size limits and safe error handling.
 6. **Phased rollout:** Ship Phase 2 MVP (overview, comparison matrix, example gallery, Worker playground, structured validator) before Phase 3 SOTA layers (clause trace, provenance highlighting, live comparator, conformance export).
 7. **Deterministic quality gate:** Require ≥80% test coverage on playground logic and deterministic E2E tests covering real Worker evaluation, Worker timeout/budget handling, prototype-pollution rejection, and URL-hash round-tripping.
+8. **Visual design system:** Feature `design/jqt-logo.png` (`#D5FF00` + `#000000`, with `design/jqt-logo.svg` for crisp favicon/HiDPI use) inside a soothing neutral light/dark palette (`#FAFBF8`/`#0E100C` canvas), `Inter` + `JetBrains Mono` typography, generous whitespace, hairline borders, and WCAG 2.2 AA contrast (`#D5FF00` used strictly as an accent, never as body text on light backgrounds). See [`demo-site-strategy.md`](../plans/demo-site-strategy.md) §7.
 
 ## Alternatives Considered
 

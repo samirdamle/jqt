@@ -106,7 +106,37 @@ Keep comparisons strictly factual and fair.
 
 ---
 
-## 7. Testing & Quality Requirements
+## 7. Visual Design System & Brand Identity
+
+Built around the JQT logo (`design/jqt-logo.png`, with `design/jqt-logo.svg` available for crisp favicon/HiDPI scaling). Exact logo colors: **`#D5FF00`** (neon lime-yellow) and **`#000000`** (black).
+
+### Color tokens (soothing neutrals + disciplined accent)
+Use `#D5FF00` **strictly as an accent** (logo badge, primary CTA button fill with `#0E100C` text, active tab indicator, focus ring). Never place `#D5FF00` text on light backgrounds or use it as a large reading surface.
+
+| Token | Light theme (default) | Dark theme (toggle) | Role |
+|---|---|---|---|
+| Canvas | `#FAFBF8` | `#0E100C` | Soft page background |
+| Surface | `#FFFFFF` | `#151812` | Cards and code editors |
+| Subtle | `#F1F3EE` | `#1D211A` | Gutters, chips, table headers |
+| Border | `#E2E5DC` | `#2A2F26` | Hairline `1px` dividers (avoid heavy shadows) |
+| Text | `#111310` | `#F2F4EE` | Primary copy (WCAG AAA) |
+| Muted | `#575C52` | `#A1A79A` | Secondary copy and labels (WCAG AA+) |
+| Accent | `#D5FF00` | `#D5FF00` | Primary CTA fill, active indicator, focus ring |
+| Accent wash | `#EFF8C4` | `rgba(213, 255, 0, 0.10)` | Soft highlight and selection tint |
+| Success | `#1B6E3A` on `#E8F5EC` | `#6CE99A` on `#122619` | Valid queries and matched clauses |
+| Error | `#B42318` on `#FDECEC` | `#FDA29B` on `#2A1412` | Validation and runtime errors |
+
+### Typography, layout, and motion
+- **UI & headings:** `Inter` (or `Plus Jakarta Sans`), tight display tracking (`-0.03em`).
+- **Code & JSON playground:** `JetBrains Mono` (clear `0`/`O` and `1`/`l` glyphs; ligatures disabled inside editable JSON).
+- **Whitespace & grid:** `max-width: 1200px` layout container, `68ch` prose measure, `96–128px` vertical section spacing on desktop.
+- **Logo placement:** Display `design/jqt-logo.png` cleanly in the sticky navbar, hero showcase, and footer with generous clearspace (`>= 0.5×` icon width). Never recolor the logo mark.
+- **Responsive playground:** Three-pane desktop split (`Input JSON` | `JQT Query` | `Result & Validator`) collapsing cleanly to tabs on tablet/mobile.
+- **Motion:** Subtle `150–200ms` transitions honoring `prefers-reduced-motion`.
+
+---
+
+## 8. Testing & Quality Requirements
 
 - Follow spec-driven development, then TDD (target ≥80% coverage on site logic, validator-to-UI mapping, URL compression, and quick-fix generators).
 - Run deterministic E2E tests driving the real Worker playground (no mocked evaluator).
