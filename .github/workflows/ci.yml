@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint and format check (Biome)
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Test with >=80% coverage
+        run: pnpm test:coverage
+      - name: Build packages
+        run: pnpm build
+      - name: Validate JSON Schemas and conformance fixtures
+        run: |
+          python3 -m pip install --quiet jsonschema
+          python3 - <<'PY'
+          import glob, json
+          from jsonschema import Draft202012Validator
+          case_s = json.load(open("conformance/case.schema.json"))
+          jqt_s = json.load(open("docs/spec/jqt-v1.schema.json"))
+          Draft202012Validator.check_schema(case_s)
+          Draft202012Validator.check_schema(jqt_s)
+          cv = Draft202012Validator(case_s)
+          jv = Draft202012Validator(jqt_s)
+          for p in sorted(glob.glob("conformance/cases/*.json")):
+              d = json.load(open(p))
+              for e in cv.iter_errors(d):
+                  raise SystemExit(f"{p}: {e.message}")
+              for c in d["cases"]:
+                  exp = c["expected"]
+                  if not (exp["kind"] == "error" and exp["phase"] in ("parse", "validate")):
+                      for e in jv.iter_errors(c["query"]):
+                          raise SystemExit(f"{c['id']}: {e.message}")
+          print("Schemas and conformance fixtures OK")
+          PY
