@@ -33,13 +33,13 @@ const ALL_CASES: GalleryCase[] = [
 const GALLERY_FILTERS = [
   { id: "featured", label: "Featured" },
   { id: "all", label: `All (${ALL_CASES.length})` },
-  { id: "references-paths", label: "References & Paths" },
-  { id: "projection", label: "Projection" },
-  { id: "query-operators", label: "Query Operators" },
+  { id: "references-paths", label: "Fields & Paths" },
+  { id: "projection", label: "Copy & Rename" },
+  { id: "query-operators", label: "Filters" },
   { id: "missing-types-errors", label: "Missing & Types" },
-  { id: "stdlib", label: "Stdlib" },
-  { id: "stats-pack", label: "Stats Pack" },
-  { id: "errors", label: "Try Breaking It" },
+  { id: "stdlib", label: "Functions" },
+  { id: "stats-pack", label: "Stats" },
+  { id: "errors", label: "Errors" },
 ];
 
 const COMPARE_SNIPPETS = [
@@ -59,7 +59,7 @@ const COMPARE_SNIPPETS = [
     "margin": { "$subtract": ["@price", "@cost"] }
   }
 }`,
-    otherLabel: "jq equivalent",
+    otherLabel: "jq",
     other: `select(.dept == "DEV" and .price > .cost)
 | {
     name,
@@ -74,9 +74,9 @@ const COMPARE_SNIPPETS = [
   "?": { "x": { "$exists": false } },
   ">": { "=": ["id"] }
 }`,
-    otherLabel: "jq note",
-    other: `# In jq: .x == null matches BOTH missing and explicit null.
-# Must explicitly guard with has("x") | not:
+    otherLabel: "jq",
+    other: `# In jq, .x == null matches both missing and null.
+# You must check has("x") | not:
 select(has("x") | not) | { id }`,
   },
   {
@@ -96,10 +96,10 @@ select(has("x") | not) | { id }`,
     }
   }
 }`,
-    otherLabel: "GraphQL contrast",
-    other: `# GraphQL requires a server schema and resolvers.
-# It selects/aliases fields, but cannot perform
-# arbitrary client-side root joins or masks:
+    otherLabel: "GraphQL",
+    other: `# GraphQL needs a server schema and resolvers.
+# It picks fields, but cannot mask values or
+# join root fields on raw JSON in the client:
 query {
   orders {
     id
@@ -182,7 +182,7 @@ function runEvaluation(): void {
         code: "BUDGET_EXCEEDED",
         phase: "eval",
         path: "$",
-        message: `Web Worker terminated after ${WORKER_TIMEOUT_MS}ms timeout.`,
+        message: `Query stopped after ${WORKER_TIMEOUT_MS}ms.`,
       },
     };
     renderResult();
@@ -257,10 +257,10 @@ function renderResult(): void {
   if (activeTab === "validator") {
     outputPanel.innerHTML = `
       <div class="trace-list">
-        <div class="trace-row"><span>Schema &amp; syntax</span><strong style="color:var(--ok-text)">PASS</strong></div>
-        <div class="trace-row"><span>Security key guard</span><strong style="color:var(--ok-text)">PASS</strong></div>
-        <div class="trace-row"><span>RE2 regex &amp; budgets</span><strong style="color:var(--ok-text)">PASS</strong></div>
-        <div class="trace-row"><span>Mode / Execution</span><span class="mono">${mode} / ${execution}</span></div>
+        <div class="trace-row"><span>Query format</span><strong style="color:var(--ok-text)">PASS</strong></div>
+        <div class="trace-row"><span>Key safety check</span><strong style="color:var(--ok-text)">PASS</strong></div>
+        <div class="trace-row"><span>Regex &amp; limits</span><strong style="color:var(--ok-text)">PASS</strong></div>
+        <div class="trace-row"><span>Mode / Input</span><span class="mono">${mode} / ${execution === "batch" ? "list" : "one item"}</span></div>
       </div>
     `;
     return;
@@ -283,8 +283,8 @@ function renderResult(): void {
       .join("");
     outputPanel.innerHTML = `
       <div class="trace-list">
-        ${traceRows || '<p class="muted">Switch to Document mode with a "?" query to inspect per-clause trace.</p>'}
-        ${provRows ? `<h4 style="margin:12px 0 4px;font-size:12px;color:var(--muted)">Output Provenance</h4>${provRows}` : ""}
+        ${traceRows || '<p class="muted">Switch to One item mode with a "?" filter to see each step.</p>'}
+        ${provRows ? `<h4 style="margin:12px 0 4px;font-size:12px;color:var(--muted)">Where each field came from</h4>${provRows}` : ""}
       </div>
     `;
     return;
@@ -292,7 +292,7 @@ function renderResult(): void {
 
   if (lastResponse.kind === "noMatch") {
     outputPanel.innerHTML =
-      '<p class="muted">Document did not match the <code>?</code> predicate (non-match sentinel).</p>';
+      '<p class="muted">This item did not match the <code>?</code> filter.</p>';
     return;
   }
   outputPanel.innerHTML = `<pre class="output-pre">${escapeHtml(JSON.stringify(lastResponse.output, null, 2))}</pre>`;
@@ -377,7 +377,7 @@ function renderCompare(): void {
   const active = COMPARE_SNIPPETS.find((s) => s.id === activeCompareId) ?? COMPARE_SNIPPETS[0];
   if (!active) return;
   panels.innerHTML = `
-    <div class="snippet-box"><h4>JQT (Pure JSON)</h4><pre><code>${escapeHtml(active.jqt)}</code></pre></div>
+    <div class="snippet-box"><h4>JQT</h4><pre><code>${escapeHtml(active.jqt)}</code></pre></div>
     <div class="snippet-box"><h4>${escapeHtml(active.otherLabel)}</h4><pre><code>${escapeHtml(active.other)}</code></pre></div>
   `;
 }
@@ -484,15 +484,15 @@ document.getElementById("share-btn")?.addEventListener("click", async () => {
     execution,
   });
   if (!hash) {
-    showToast("State too large for URL share link");
+    showToast("Too large to share in a link");
     return;
   }
   window.history.replaceState(null, "", hash);
   try {
     await navigator.clipboard.writeText(window.location.href);
-    showToast("Share link copied");
+    showToast("Link copied");
   } catch {
-    showToast("Share link updated in URL bar");
+    showToast("Link updated in the address bar");
   }
 });
 
@@ -510,9 +510,9 @@ document.getElementById("export-btn")?.addEventListener("click", async () => {
       expected,
     );
     await navigator.clipboard.writeText(text);
-    showToast("Conformance case JSON copied");
+    showToast("Test JSON copied");
   } catch {
-    showToast("Fix invalid JSON before exporting");
+    showToast("Fix invalid JSON first");
   }
 });
 
