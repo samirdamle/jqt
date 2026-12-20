@@ -1,5 +1,18 @@
 import { readFileSync } from "node:fs";
-import { compile, evaluate, evaluateMany, JqtError, type Mode, type PackName } from "@jqt/core";
+import {
+  type ContractSchema,
+  compile,
+  evaluate,
+  evaluateMany,
+  fromJsonSchema,
+  inferOutput,
+  inferOutputSchema,
+  JqtError,
+  type JqtShape,
+  type JsonObject,
+  type Mode,
+  type PackName,
+} from "@jqt/core";
 
 export interface CliIo {
   readonly readFile: (path: string) => string;
@@ -12,11 +25,17 @@ interface ParsedArgs {
   query?: string;
   queryFile?: string;
   inputFile?: string;
+  inSchemaFile?: string;
+  outSchemaFile?: string;
   mode: Mode;
   packs: PackName[];
   batch: boolean;
   ndjson: boolean;
   validateOnly: boolean;
+  validateInput: boolean;
+  validateOutput: boolean;
+  emitShape: boolean;
+  emitSchema: boolean;
   pretty: boolean;
   help: boolean;
   version: boolean;
@@ -34,6 +53,12 @@ Options:
   -i, --input <path>       Path to input JSON file (defaults to stdin)
   -m, --mode <mode>        strict (default) or lenient
       --packs <list>       Comma-separated opt-in domain packs (e.g. stats)
+      --in-schema <path>   Input contract JSON file (JQT Shape or JSON Schema)
+      --out-schema <path>  Output contract JSON file (JQT Shape or JSON Schema)
+      --validate-input     Validate input documents against --in-schema
+      --validate-output    Validate matched outputs against --out-schema
+      --emit-shape         Print inferred output JQT Shape and exit
+      --emit-schema        Print inferred output JSON Schema and exit
       --batch              Treat input JSON array as batch of documents
       --ndjson             Stream newline-delimited JSON input/output
       --validate-only      Validate query without evaluating input
@@ -49,6 +74,10 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
     batch: false,
     ndjson: false,
     validateOnly: false,
+    validateInput: false,
+    validateOutput: false,
+    emitShape: false,
+    emitSchema: false,
     pretty: false,
     help: false,
     version: false,
@@ -110,6 +139,24 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
         }
         break;
       }
+      case "--in-schema":
+        args.inSchemaFile = next();
+        break;
+      case "--out-schema":
+        args.outSchemaFile = next();
+        break;
+      case "--validate-input":
+        args.validateInput = true;
+        break;
+      case "--validate-output":
+        args.validateOutput = true;
+        break;
+      case "--emit-shape":
+        args.emitShape = true;
+        break;
+      case "--emit-schema":
+        args.emitSchema = true;
+        break;
       case "--batch":
         args.batch = true;
         break;
@@ -179,13 +226,55 @@ export async function runCli(argv: readonly string[], io: CliIo = defaultCliIo()
     if (!args.query && !args.queryFile) {
       throw new JqtError("PARSE_ERROR", "parse", "$cli", "Provide --query or --query-file");
     }
+    if (args.emitShape && args.emitSchema) {
+      throw new JqtError(
+        "PARSE_ERROR",
+        "parse",
+        "$cli",
+        "Use either --emit-shape or --emit-schema, not both",
+      );
+    }
     const rawQuery = args.query ?? io.readFile(args.queryFile as string);
     const parsedQuery = parseJsonStrict(rawQuery, "$query");
-    const compiled = compile(parsedQuery, { mode: args.mode, packs: args.packs });
+    const inContract = args.inSchemaFile
+      ? (parseJsonStrict(io.readFile(args.inSchemaFile), "$inSchema") as ContractSchema)
+      : undefined;
+    const outContract = args.outSchemaFile
+      ? (parseJsonStrict(io.readFile(args.outSchemaFile), "$outSchema") as ContractSchema)
+      : undefined;
+
+    const compiled = compile(parsedQuery, {
+      mode: args.mode,
+      packs: args.packs,
+      ...(inContract !== undefined ? { in: inContract } : {}),
+      ...(outContract !== undefined ? { out: outContract } : {}),
+      validateInput: args.validateInput,
+      validateOutput: args.validateOutput,
+    });
+
+    if (args.emitShape || args.emitSchema) {
+      const inferInput: JqtShape | undefined =
+        inContract !== undefined && compiled.inputSchema !== undefined
+          ? fromJsonSchema(compiled.inputSchema as JsonObject)
+          : undefined;
+      const payload = args.emitShape
+        ? inferOutput(compiled, inferInput)
+        : inferOutputSchema(compiled, inferInput);
+      io.stdout(formatJson(payload, args.pretty));
+      return 0;
+    }
 
     if (args.validateOnly) {
-      io.stdout(formatJson({ valid: true, version: compiled.version }, args.pretty));
+      const result =
+        compiled.diagnostics.length > 0
+          ? { valid: true, version: compiled.version, diagnostics: compiled.diagnostics }
+          : { valid: true, version: compiled.version };
+      io.stdout(formatJson(result, args.pretty));
       return 0;
+    }
+
+    for (const diag of compiled.diagnostics) {
+      io.stderr(JSON.stringify(diag));
     }
 
     const rawInput = args.inputFile ? io.readFile(args.inputFile) : await io.readStdin();
