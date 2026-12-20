@@ -1,0 +1,46 @@
+# JQT — Agent Guidelines
+
+**JQT** (JSON Query Transformer, pronounced "Jacket") is a declarative, JSON-native language for querying and transforming JSON documents.
+
+**Current status:** Specification stage. No runtime, package manifest, or source code exists yet. Treat every item in [`docs/plans/jqt-proposal.md`](docs/plans/jqt-proposal.md) §13 as unsettled until explicitly decided and recorded.
+
+## Context Pointers
+
+Read the relevant section of [`docs/plans/jqt-proposal.md`](docs/plans/jqt-proposal.md) before editing specs, proposing designs, or implementing behavior:
+
+- **Core syntax and operators** (`?`, `&`, `|`, `!`, `>`, `=`, `@`, `$`, `$literal`): read §2–§6 and §11.
+- **Standard library and Lodash** (categories, compatibility caveats, mutation, security): read §7.
+- **Arrays, scoping, and nested transforms** (`$map`, `$filter`, `$reduce`, `as` bindings): read §5.2 and §8.
+- **Edge cases** (missing vs. `null` vs. `false`, type coercion, copy behavior, errors, path grammar, execution model, purity): read §10.
+- **Design principles and open questions**: read §12 and §13.
+
+## Core Architecture
+
+Maintain JQT's separation of responsibilities:
+
+| Symbol | Role | Question answered |
+|---|---|---|
+| `?` | Query root | Which data? |
+| `@` | Source value reference | Which value? |
+| `$` | Function or expression operator | What operation? |
+| `>` | Adaptation root | What result? |
+
+Supporting symbols: `&` (AND), `|` (OR), `!` (NOT), and `=` (projection/copy in `>`, equality in `?`).
+
+## Design Invariants
+
+- **Keep query and adaptation separate.** Place selection criteria in `?` and output shaping in `>`.
+- **Keep the core small and composable.** Express complex transformations by composing core primitives and `$` functions instead of adding special-purpose syntax.
+- **Keep the language independent of Lodash.** Treat Lodash as inspiration and an optional implementation foundation across three categories: `Core`, `Standard`, and `Extensions`. Review every exposed function for JSON compatibility, purity, and cost. Document deviations from Lodash and pin dependency versions.
+- **Distinguish missing, `null`, and `false`.** Treat an absent property, explicit `null`, and boolean `false` as separate states. Check existence explicitly instead of using truthiness.
+- **Default to pure, deterministic evaluation.** Produce new outputs without mutating source inputs. Favor strict type comparisons and structured errors unless an explicit lenient mode is specified.
+- **Keep `$literal` for escaped values.** Preserve a clear way to represent literal strings that begin with `@`.
+
+## Workflow
+
+1. **Check open questions before coding.** Consult §13 of [`docs/plans/jqt-proposal.md`](docs/plans/jqt-proposal.md) whenever a task touches grammar, operators, scoping, projection, missing values, error policy, Lodash inventory, custom functions, or execution scope. Surface unsettled decisions to the user before locking in semantics.
+2. **Persist decisions and specs in the repo.** Save docs, user interviews, specs, and design decisions in version control. Record significant architectural decisions as Markdown ADRs under `docs/adr/`.
+3. **Maintain one source of truth.** When a §13 decision is settled, record it in `docs/plans/jqt-proposal.md` (or the dedicated spec/ADR that replaces it) and remove it from the open-questions list.
+4. **Practice spec-driven development, then TDD.** Formalize grammar, semantics, and edge cases before writing parser or evaluator code. Target at least 80% test coverage with purposeful, deterministic E2E and regression tests. Avoid tautological or flaky tests.
+5. **Ship agent-ready work.** Write detailed, agent-ready GitHub issues, feature branches, and pull requests.
+6. **Match repository state.** Check what runtime, language, and tooling actually exist before adding scripts or config. The Node.js `.gitignore` template alone does not commit the project to a stack.
