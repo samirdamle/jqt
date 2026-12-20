@@ -1,0 +1,221 @@
+{
+  "suite": "05-stdlib",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "stdlib-coalesce-skips-missing-and-null",
+      "description": "$coalesce skips MISSING and explicit null and preserves false",
+      "category": "stdlib",
+      "specRef": "ADR-0004 §1; spec/03 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "name": { "$coalesce": ["@nick", "@first", "Unknown"] },
+          "flag": { "$coalesce": ["@missing", null, false, true] }
+        }
+      },
+      "input": { "nick": null },
+      "expected": {
+        "kind": "match",
+        "output": { "name": "Unknown", "flag": false }
+      }
+    },
+    {
+      "id": "stdlib-compact-preserves-falsy",
+      "description": "$compact removes MISSING and null only, preserving false, 0, and empty string",
+      "category": "stdlib",
+      "specRef": "ADR-0005 §1; spec/03 §3.3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "cleaned": { "$compact": [null, "@missing", false, 0, "", "ok"] }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": { "cleaned": [false, 0, "", "ok"] }
+      }
+    },
+    {
+      "id": "stdlib-set-immutable",
+      "description": "$set returns a new copy without mutating source object",
+      "category": "stdlib",
+      "specRef": "ADR-0005 §1; spec/03 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "updated": { "$set": { "input": "@user", "path": "profile.tier", "value": "pro" } },
+          "originalTier": "@user.profile.tier"
+        }
+      },
+      "input": { "user": { "profile": { "tier": "free" } } },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "updated": { "profile": { "tier": "pro" } },
+          "originalTier": "free"
+        }
+      }
+    },
+    {
+      "id": "stdlib-merge-replaces-arrays",
+      "description": "$merge deeply merges objects and replaces arrays rather than merging by index",
+      "category": "stdlib",
+      "specRef": "spec/03 §3.4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "merged": { "$merge": ["@a", "@b"] }
+        }
+      },
+      "input": {
+        "a": { "cfg": { "retries": 3, "debug": true }, "tags": ["x", "y"] },
+        "b": { "cfg": { "debug": false }, "tags": ["z"] }
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "merged": { "cfg": { "retries": 3, "debug": false }, "tags": ["z"] }
+        }
+      }
+    },
+    {
+      "id": "stdlib-mask-short-string-safety",
+      "description": "$mask returns mask verbatim when string length <= keepStart + keepEnd",
+      "category": "stdlib",
+      "specRef": "spec/03 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "short": { "$mask": { "value": "abcd", "keepStart": 2, "keepEnd": 2, "mask": "***" } },
+          "normal": { "$mask": { "value": "abcdef", "keepStart": 2, "keepEnd": 2 } }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": { "short": "***", "normal": "ab***ef" }
+      }
+    },
+    {
+      "id": "stdlib-date-normalizes-utc",
+      "description": "$date normalizes date-only and offset RFC 3339 strings to UTC",
+      "category": "stdlib",
+      "specRef": "spec/03 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "d1": { "$date": "2026-01-15" },
+          "d2": { "$date": "2026-01-15T02:00:00+02:00" }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "d1": "2026-01-15T00:00:00.000Z",
+          "d2": "2026-01-15T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "stdlib-reduce-sum-and-empty",
+      "description": "$reduce folds items with explicit initial value and returns initial on empty array",
+      "category": "stdlib",
+      "specRef": "spec/03 §2",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "total": {
+            "$reduce": {
+              "input": "@orders",
+              "as": "it",
+              "acc": "sum",
+              "initial": 0,
+              "value": { "$add": ["@sum", "@it.amount"] }
+            }
+          },
+          "emptyTotal": {
+            "$reduce": {
+              "input": "@empty",
+              "as": "it",
+              "acc": "sum",
+              "initial": 0,
+              "value": { "$add": ["@sum", "@it.amount"] }
+            }
+          }
+        }
+      },
+      "input": {
+        "orders": [{ "amount": 200 }, { "amount": 350 }],
+        "empty": []
+      },
+      "expected": {
+        "kind": "match",
+        "output": { "total": 550, "emptyTotal": 0 }
+      }
+    },
+    {
+      "id": "stdlib-mean-empty-missing",
+      "description": "$mean returns MISSING on empty array instead of NaN",
+      "category": "stdlib",
+      "specRef": "spec/03 §3.2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "avg": { "$mean": [10, 20] },
+          "emptyAvg": { "$mean": [] }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": { "avg": 15 }
+      }
+    },
+    {
+      "id": "stdlib-number-rejects-nan-string",
+      "description": "$number rejects NaN strings with TYPE_ERROR in strict mode",
+      "category": "stdlib",
+      "specRef": "spec/03 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": { ">": { "n": { "$number": "NaN" } } },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "stdlib-uniq-deep-equal",
+      "description": "$uniq deduplicates objects using deep structural equality",
+      "category": "stdlib",
+      "specRef": "spec/03 §3.3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "unique": { "$uniq": [{ "a": 1, "b": 2 }, { "b": 2, "a": 1 }, { "a": 2 }] }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": { "unique": [{ "a": 1, "b": 2 }, { "a": 2 }] }
+      }
+    }
+  ]
+}

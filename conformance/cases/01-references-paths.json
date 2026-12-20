@@ -1,0 +1,209 @@
+{
+  "suite": "01-references-paths",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "ref-dot-and-index",
+      "description": "Reads nested object fields and array index elements with @ references",
+      "category": "references-paths",
+      "specRef": "ADR-0001 §3; spec/01 §4",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "customer": "@customer.profile.name",
+          "firstAmount": "@orders[0].amount"
+        }
+      },
+      "input": {
+        "customer": { "profile": { "name": "Ada" } },
+        "orders": [{ "amount": 200 }, { "amount": 350 }]
+      },
+      "expected": {
+        "kind": "match",
+        "output": { "customer": "Ada", "firstAmount": 200 }
+      }
+    },
+    {
+      "id": "ref-literal-at-string-and-object",
+      "description": "Escapes leading @ strings and $-keyed objects using $literal only",
+      "category": "references-paths",
+      "specRef": "ADR-0001 §1; spec/01 §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "handle": { "$literal": "@john" },
+          "rawObj": { "$literal": { "$concat": ["a", "b"] } }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": { "handle": "@john", "rawObj": { "$concat": ["a", "b"] } }
+      }
+    },
+    {
+      "id": "ref-quoted-bracket-keys",
+      "description": "Reads keys with dots, brackets, quotes, and leading $ using JSON-escaped bracket syntax",
+      "category": "references-paths",
+      "specRef": "ADR-0001 §3; spec/01 §4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "dotted": "@user[\"first.name\"]",
+          "indexed": "@data[\"a[0]\"]",
+          "dollar": "@meta[\"$id\"]"
+        }
+      },
+      "input": {
+        "user": { "first.name": "Grace" },
+        "data": { "a[0]": "ok" },
+        "meta": { "$id": "u-1" }
+      },
+      "expected": {
+        "kind": "match",
+        "output": { "dotted": "Grace", "indexed": "ok", "dollar": "u-1" }
+      }
+    },
+    {
+      "id": "ref-nested-wildcard-flatten",
+      "description": "Nested array wildcards flatten one level per wildcard and omit missing child keys",
+      "category": "references-paths",
+      "specRef": "ADR-0001 §3; spec/01 §4",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "skus": "@orders[*].items[*].sku"
+        }
+      },
+      "input": {
+        "orders": [
+          { "items": [{ "sku": "A1" }, { "note": "gift" }] },
+          { "items": [{ "sku": "B2" }] }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": { "skus": ["A1", "B2"] }
+      }
+    },
+    {
+      "id": "ref-lexical-as-and-root",
+      "description": "Resolves named as binding and @@ root reference inside nested $map",
+      "category": "references-paths",
+      "specRef": "ADR-0001 §2; spec/01 §5",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "rows": {
+            "$map": {
+              "input": "@orders",
+              "as": "order",
+              "value": {
+                "id": "@order.id",
+                "currency": "@@[\"default.currency\"]"
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "default.currency": "USD",
+        "orders": [{ "id": 1 }, { "id": 2 }]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "rows": [
+            { "id": 1, "currency": "USD" },
+            { "id": 2, "currency": "USD" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ref-shadowed-binding-error",
+      "description": "Rejects nested as binding that shadows an enclosing active binding",
+      "category": "references-paths",
+      "specRef": "ADR-0001 §2; spec/01 §5",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "out": {
+            "$map": {
+              "input": "@groups",
+              "as": "x",
+              "value": {
+                "$map": {
+                  "input": "@x.items",
+                  "as": "x",
+                  "value": "@x"
+                }
+              }
+            }
+          }
+        }
+      },
+      "input": { "groups": [{ "items": [1] }] },
+      "expected": {
+        "kind": "error",
+        "code": "SHADOWED_BINDING",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "ref-invalid-negative-index",
+      "description": "Rejects negative array indexes in reference paths",
+      "category": "references-paths",
+      "specRef": "ADR-0001 §3; spec/01 §4",
+      "mode": "strict",
+      "execution": "document",
+      "query": { ">": { "last": "@orders[-1]" } },
+      "input": { "orders": [1, 2] },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_PATH",
+        "phase": "parse"
+      }
+    },
+    {
+      "id": "ref-forbidden-proto-key",
+      "description": "Rejects prototype-pollution key __proto__ in reference path",
+      "category": "references-paths",
+      "specRef": "spec/01 §6; ADR-0005 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": { ">": { "bad": "@__proto__.polluted" } },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "FORBIDDEN_KEY",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "ref-forbidden-proto-key-lenient",
+      "description": "FORBIDDEN_KEY still fails in lenient mode",
+      "category": "references-paths",
+      "specRef": "spec/01 §6; spec/02 §10",
+      "mode": "lenient",
+      "execution": "document",
+      "query": { ">": { "bad": "@a[\"constructor\"]" } },
+      "input": { "a": {} },
+      "expected": {
+        "kind": "error",
+        "code": "FORBIDDEN_KEY",
+        "phase": "validate"
+      }
+    }
+  ]
+}

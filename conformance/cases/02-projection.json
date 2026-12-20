@@ -1,0 +1,167 @@
+{
+  "suite": "02-projection",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "proj-nested-path-preserves-shape",
+      "description": "Copying a nested path preserves nested output structure and omits missing fields while preserving null",
+      "category": "projection",
+      "specRef": "ADR-0002 §1; ADR-0004 §1",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "=": ["profile.id", "profile.nickname", "profile.absent"]
+        }
+      },
+      "input": {
+        "profile": { "id": 42, "nickname": null, "secret": "hidden" }
+      },
+      "expected": {
+        "kind": "match",
+        "output": { "profile": { "id": 42, "nickname": null } }
+      }
+    },
+    {
+      "id": "proj-rename-source-to-dest",
+      "description": "Object form of = maps source path to destination path",
+      "category": "projection",
+      "specRef": "ADR-0002 §2",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "=": {
+            "first_name": "firstName",
+            "profile.id": "user.id"
+          }
+        }
+      },
+      "input": { "first_name": "Ada", "profile": { "id": 7 } },
+      "expected": {
+        "kind": "match",
+        "output": { "firstName": "Ada", "user": { "id": 7 } }
+      }
+    },
+    {
+      "id": "proj-copy-all-with-override",
+      "description": "Copy-all deep copies source and explicit > field overrides target key",
+      "category": "projection",
+      "specRef": "ADR-0002 §3–§4",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "=": true,
+          "email": {
+            "$mask": {
+              "value": "@email",
+              "keepStart": 2,
+              "keepEnd": 4,
+              "mask": "***"
+            }
+          }
+        }
+      },
+      "input": {
+        "id": 1,
+        "email": "alice@example.com",
+        "meta": { "active": true }
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "id": 1,
+          "email": "al***.com",
+          "meta": { "active": true }
+        }
+      }
+    },
+    {
+      "id": "proj-deep-override-replaces-key",
+      "description": "Explicit > key overriding an object from '=': true replaces the whole key instead of deep-merging",
+      "category": "projection",
+      "specRef": "ADR-0002 §4; spec/01 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "=": true,
+          "profile": { "role": "admin" }
+        }
+      },
+      "input": { "id": 1, "profile": { "name": "Ada", "team": "core" } },
+      "expected": {
+        "kind": "match",
+        "output": { "id": 1, "profile": { "role": "admin" } }
+      }
+    },
+    {
+      "id": "proj-collision-duplicate-dest-error",
+      "description": "Rejects duplicate destination paths inside the same = map",
+      "category": "projection",
+      "specRef": "ADR-0002 §4; spec/01 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "=": { "a": "id", "b": "id" }
+        }
+      },
+      "input": { "a": 1, "b": 2 },
+      "expected": {
+        "kind": "error",
+        "code": "COLLISION_ERROR",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "proj-collision-prefix-overlap-error",
+      "description": "Rejects prefix-overlapping destination paths inside the same = map",
+      "category": "projection",
+      "specRef": "spec/01 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "=": { "raw": "user", "id": "user.id" }
+        }
+      },
+      "input": { "raw": {}, "id": 5 },
+      "expected": {
+        "kind": "error",
+        "code": "COLLISION_ERROR",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "proj-empty-adaptation-valid",
+      "description": "Empty adaptation object is valid and returns an empty object",
+      "category": "projection",
+      "specRef": "spec/01 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": { ">": {} },
+      "input": { "a": 1 },
+      "expected": { "kind": "match", "output": {} }
+    },
+    {
+      "id": "proj-empty-document-error",
+      "description": "Rejects empty top-level document with neither ? nor >",
+      "category": "projection",
+      "specRef": "spec/01 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {},
+      "input": { "a": 1 },
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate"
+      }
+    }
+  ]
+}

@@ -201,7 +201,7 @@
       "type": "string",
       "pattern": "^\\$([a-z][A-Za-z0-9]*|ext\\.[a-z][A-Za-z0-9_]*\\.[a-z][A-Za-z0-9_]*)$",
       "not": {
-        "enum": ["$literal", "$if", "$map", "$filter"]
+        "enum": ["$literal", "$if", "$map", "$filter", "$reduce"]
       }
     },
     "Expression": {
@@ -269,6 +269,25 @@
                 "input": { "$ref": "#/$defs/Expression" },
                 "as": { "$ref": "#/$defs/Identifier" },
                 "where": { "$ref": "#/$defs/ExprQuery" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["$reduce"],
+          "properties": {
+            "$reduce": {
+              "type": "object",
+              "required": ["input", "as", "acc", "initial", "value"],
+              "properties": {
+                "input": { "$ref": "#/$defs/Expression" },
+                "as": { "$ref": "#/$defs/Identifier" },
+                "acc": { "$ref": "#/$defs/Identifier" },
+                "initial": { "$ref": "#/$defs/Expression" },
+                "value": { "$ref": "#/$defs/Expression" }
               },
               "additionalProperties": false
             }

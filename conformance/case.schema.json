@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/samirdamle/jqt/blob/main/conformance/case.schema.json",
+  "title": "JQT v1 Conformance Case File",
+  "description": "Schema for a file of language-agnostic JQT v1 conformance test cases.",
+  "type": "object",
+  "required": ["suite", "version", "cases"],
+  "properties": {
+    "suite": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/TestCase" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ErrorCode": {
+      "enum": [
+        "PARSE_ERROR",
+        "INVALID_PATH",
+        "FORBIDDEN_KEY",
+        "SCHEMA_ERROR",
+        "INVALID_OPERATOR",
+        "COLLISION_ERROR",
+        "SHADOWED_BINDING",
+        "UNKNOWN_FUNCTION",
+        "ARITY_ERROR",
+        "INVALID_REGEX",
+        "INVALID_NUMBER",
+        "DIVISION_BY_ZERO",
+        "TYPE_ERROR",
+        "BUDGET_EXCEEDED",
+        "EXTENSION_ERROR"
+      ]
+    },
+    "Budgets": {
+      "type": "object",
+      "properties": {
+        "maxDepth": { "type": "integer", "minimum": 1 },
+        "maxSteps": { "type": "integer", "minimum": 1 },
+        "maxTimeoutMs": { "type": "integer", "minimum": 1 },
+        "maxOutputBytes": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "MockExtension": {
+      "type": "object",
+      "required": ["name", "version", "inputSchema", "outputType", "mockBehavior"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^\\$ext\\.[a-z][A-Za-z0-9_]*\\.[a-z][A-Za-z0-9_]*$"
+        },
+        "version": { "type": "string", "minLength": 1 },
+        "inputSchema": { "type": "object" },
+        "outputType": {
+          "enum": ["null", "boolean", "number", "string", "array", "object", "any"]
+        },
+        "pure": { "type": "boolean" },
+        "deterministic": { "type": "boolean" },
+        "mockBehavior": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["kind", "value"],
+              "properties": {
+                "kind": { "const": "return" },
+                "value": true
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": ["kind", "message"],
+              "properties": {
+                "kind": { "const": "throw" },
+                "message": { "type": "string" }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": ["kind", "valueType"],
+              "properties": {
+                "kind": { "const": "invalidReturn" },
+                "valueType": { "enum": ["NaN", "Infinity", "undefined", "function"] }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExpectedOutcome": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "output"],
+          "properties": {
+            "kind": { "const": "match" },
+            "output": true
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind"],
+          "properties": {
+            "kind": { "const": "noMatch" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "code", "phase"],
+          "properties": {
+            "kind": { "const": "error" },
+            "code": { "$ref": "#/$defs/ErrorCode" },
+            "phase": { "enum": ["parse", "validate", "eval"] },
+            "path": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "TestCase": {
+      "type": "object",
+      "required": ["id", "description", "category", "specRef", "mode", "execution", "query", "input", "expected"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "description": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": ["references-paths", "projection", "query-operators", "missing-types-errors", "stdlib", "extensions-budgets"]
+        },
+        "specRef": { "type": "string", "minLength": 1 },
+        "mode": { "enum": ["strict", "lenient"] },
+        "execution": { "enum": ["document", "batch"] },
+        "galleryFeatured": { "type": "boolean" },
+        "budgets": { "$ref": "#/$defs/Budgets" },
+        "extensions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/MockExtension" }
+        },
+        "query": true,
+        "input": true,
+        "expected": { "$ref": "#/$defs/ExpectedOutcome" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,206 @@
+{
+  "suite": "03-query-operators",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "query-logical-and-or-not",
+      "description": "Evaluates nested &, |, !, $in, $exists, and != operators",
+      "category": "query-operators",
+      "specRef": "ADR-0003 §1; spec/02 §8",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "?": {
+          "&": [
+            { "dept": { "=": "DEV" } },
+            {
+              "|": [
+                { "salary": { "$gt": 100000 } },
+                { "role": { "$in": ["Lead", "Architect"] } }
+              ]
+            },
+            { "email": { "$exists": true } },
+            { "!": { "status": { "=": "INACTIVE" } } }
+          ]
+        },
+        ">": { "=": ["name", "role"] }
+      },
+      "input": {
+        "name": "Lin",
+        "dept": "DEV",
+        "salary": 95000,
+        "role": "Lead",
+        "email": "lin@example.com",
+        "status": "ACTIVE"
+      },
+      "expected": {
+        "kind": "match",
+        "output": { "name": "Lin", "role": "Lead" }
+      }
+    },
+    {
+      "id": "query-no-match-sentinel",
+      "description": "Returns noMatch when ? predicate evaluates to false in document mode",
+      "category": "query-operators",
+      "specRef": "ADR-0005 §3; spec/01 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": { "dept": { "=": "DEV" } },
+        ">": { "=": ["name"] }
+      },
+      "input": { "name": "Sam", "dept": "SALES" },
+      "expected": { "kind": "noMatch" }
+    },
+    {
+      "id": "query-batch-filter-and-adapt",
+      "description": "Filters and transforms an array of documents in batch execution mode",
+      "category": "query-operators",
+      "specRef": "ADR-0005 §3",
+      "mode": "strict",
+      "execution": "batch",
+      "galleryFeatured": true,
+      "query": {
+        "?": { "dob": { "$gte": "2002-01-01" } },
+        ">": { "=": ["name"] }
+      },
+      "input": [
+        { "name": "Old", "dob": "1995-05-01" },
+        { "name": "New", "dob": "2003-01-15" }
+      ],
+      "expected": {
+        "kind": "match",
+        "output": [{ "name": "New" }]
+      }
+    },
+    {
+      "id": "query-regex-match-and-invalid",
+      "description": "Matches unanchored RE2-compatible regex pattern on string",
+      "category": "query-operators",
+      "specRef": "spec/02 §4",
+      "mode": "strict",
+      "execution": "document",
+      "query": { "?": { "email": { "~": "example\\.com$" } } },
+      "input": { "email": "ada@example.com" },
+      "expected": {
+        "kind": "match",
+        "output": { "email": "ada@example.com" }
+      }
+    },
+    {
+      "id": "query-regex-invalid-pattern-error",
+      "description": "Rejects invalid regex pattern with INVALID_REGEX",
+      "category": "query-operators",
+      "specRef": "spec/02 §4",
+      "mode": "strict",
+      "execution": "document",
+      "query": { "?": { "email": { "~": "[unclosed" } } },
+      "input": { "email": "ada@example.com" },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_REGEX",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "query-contains-string-array-object",
+      "description": "Tests $contains on substring, array deep equality, and object own key",
+      "category": "query-operators",
+      "specRef": "spec/02 §7",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "note": { "$contains": "urgent" },
+          "tags": { "$contains": { "k": "env", "v": "prod" } },
+          "flags": { "$contains": "beta" }
+        }
+      },
+      "input": {
+        "note": "very urgent ticket",
+        "tags": [{ "v": "prod", "k": "env" }],
+        "flags": { "beta": false }
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "note": "very urgent ticket",
+          "tags": [{ "v": "prod", "k": "env" }],
+          "flags": { "beta": false }
+        }
+      }
+    },
+    {
+      "id": "query-embedded-if-and-filter",
+      "description": "Reuses ? predicate AST inside $if and $filter with named-object arguments",
+      "category": "query-operators",
+      "specRef": "ADR-0003 §2",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "tier": {
+            "$if": {
+              "when": { "@age": { "$gte": 18 } },
+              "then": "Adult",
+              "else": "Minor"
+            }
+          },
+          "paid": {
+            "$filter": {
+              "input": "@orders",
+              "as": "o",
+              "where": { "@o.status": { "$in": ["PAID", "SHIPPED"] } }
+            }
+          }
+        }
+      },
+      "input": {
+        "age": 22,
+        "orders": [
+          { "id": 1, "status": "PAID" },
+          { "id": 2, "status": "CANCELLED" }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "tier": "Adult",
+          "paid": [{ "id": 1, "status": "PAID" }]
+        }
+      }
+    },
+    {
+      "id": "query-bare-in-rejected",
+      "description": "Rejects bare operator name 'in' in favor of '$in'",
+      "category": "query-operators",
+      "specRef": "ADR-0003 §1; spec/01 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": { "?": { "role": { "in": ["Lead"] } } },
+      "input": { "role": "Lead" },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_OPERATOR",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "query-empty-and-rejected",
+      "description": "Rejects empty & array during static validation",
+      "category": "query-operators",
+      "specRef": "spec/01 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": { "?": { "&": [] } },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_OPERATOR",
+        "phase": "validate"
+      }
+    }
+  ]
+}
