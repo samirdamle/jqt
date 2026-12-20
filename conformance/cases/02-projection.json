@@ -5,6 +5,7 @@
     {
       "id": "proj-nested-path-preserves-shape",
       "title": "Copy a nested field and keep its shape",
+      "summary": "Skips missing fields but keeps explicit null values.",
       "description": "Copying a nested path preserves nested output structure and omits missing fields while preserving null",
       "category": "projection",
       "specRef": "ADR-0002 §1; ADR-0004 §1",
@@ -113,6 +114,7 @@
     {
       "id": "proj-deep-override-replaces-key",
       "title": "Replace a whole copied object",
+      "summary": "Overrides replace the full object instead of merging keys.",
       "description": "Explicit > key overriding an object from '=': true replaces the whole key instead of deep-merging",
       "category": "projection",
       "specRef": "ADR-0002 §4; spec/01 §3",

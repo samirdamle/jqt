@@ -5,6 +5,7 @@
     {
       "id": "missing-not-equal-to-null",
       "title": "Tell missing fields apart from null",
+      "summary": "Checks explicit null only. Missing fields never match null.",
       "description": "Field equality with null matches explicit null only and never MISSING",
       "category": "missing-types-errors",
       "specRef": "ADR-0004 §1; spec/02 §2",
@@ -48,6 +49,7 @@
     {
       "id": "exists-distinguishes-missing-null-false",
       "title": "Check if a field exists",
+      "summary": "$exists: false matches missing keys only, not null or false.",
       "description": "$exists: false matches MISSING only; explicit null and false exist",
       "category": "missing-types-errors",
       "specRef": "ADR-0004 §1; spec/02 §6",
@@ -124,6 +126,7 @@
     {
       "id": "strict-no-type-coercion-eq",
       "title": "Keep \"100\" and 100 separate",
+      "summary": "Strict mode does not convert strings or booleans to numbers.",
       "description": "String '100' does not equal number 100 and false does not equal 0",
       "category": "missing-types-errors",
       "specRef": "ADR-0004 §2; spec/02 §2",

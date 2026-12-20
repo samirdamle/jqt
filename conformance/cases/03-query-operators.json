@@ -144,6 +144,7 @@
     {
       "id": "query-regex-match-and-invalid",
       "title": "Match text with a pattern",
+      "summary": "Uses safe RE2 patterns. No lookaround or backreferences.",
       "description": "Matches unanchored RE2-compatible regex pattern on string",
       "category": "query-operators",
       "specRef": "spec/02 §4",
@@ -193,6 +194,7 @@
     {
       "id": "query-contains-string-array-object",
       "title": "Check if text, lists, or objects contain a value",
+      "summary": "Checks substring, list item equality, or object key.",
       "description": "Tests $contains on substring, array deep equality, and object own key",
       "category": "query-operators",
       "specRef": "spec/02 §7",
@@ -430,6 +432,7 @@
     {
       "id": "query-array-quantifiers",
       "title": "Check some, all, or none of a list",
+      "summary": "Uses $some, $every, and $none.",
       "description": "Evaluates $some, $every, and $none array quantifiers with empty-array semantics",
       "category": "query-operators",
       "specRef": "ADR-0008 §3; spec/02 §8",

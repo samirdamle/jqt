@@ -15,6 +15,7 @@ export interface QuickFix {
 export interface GalleryCase {
   readonly id: string;
   readonly title?: string;
+  readonly summary?: string;
   readonly description: string;
   readonly category: string;
   readonly specRef: string;
@@ -160,6 +161,7 @@ export function filterGallery(
     return (
       tc.id.toLowerCase().includes(needle) ||
       (tc.title?.toLowerCase().includes(needle) ?? false) ||
+      (tc.summary?.toLowerCase().includes(needle) ?? false) ||
       tc.description.toLowerCase().includes(needle) ||
       tc.category.toLowerCase().includes(needle) ||
       formatCategoryLabel(tc.category).toLowerCase().includes(needle)

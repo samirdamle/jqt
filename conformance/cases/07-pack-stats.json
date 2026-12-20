@@ -31,6 +31,7 @@
     {
       "id": "stats-median-and-mode-ties",
       "title": "Find the median and most common values",
+      "summary": "Uses R-7 median and sorts tied modes ascending.",
       "description": "Computes R-7 median on odd/even arrays and returns all tied modes sorted ascending",
       "category": "stats-pack",
       "packs": [
@@ -165,6 +166,7 @@
     {
       "id": "stats-variance-stddev-sample-vs-pop",
       "title": "Find variance and standard deviation",
+      "summary": "Uses sample (n-1) by default. Set sample: false for population.",
       "description": "Uses sample (n-1) by default and population (n) when sample is false",
       "category": "stats-pack",
       "packs": [
@@ -234,6 +236,7 @@
     {
       "id": "stats-cov-corr-zscore",
       "title": "Measure correlation and z-scores",
+      "summary": "Computes sample covariance, Pearson r, and z-scores.",
       "description": "Computes sample covariance, Pearson correlation, and standardized z-scores",
       "category": "stats-pack",
       "packs": [
@@ -311,6 +314,7 @@
     {
       "id": "stats-describe-summary",
       "title": "Build a quick summary of a number list",
+      "summary": "Returns count, quartiles, mean, and spread in one object.",
       "description": "Builds full describe summary object with count, quartiles, mean, spread",
       "category": "stats-pack",
       "packs": [
@@ -356,6 +360,7 @@
     {
       "id": "stats-empty-and-zero-var-return-missing",
       "title": "Skip empty lists instead of returning NaN",
+      "summary": "Returns missing instead of NaN when data is empty or flat.",
       "description": "Returns MISSING (omits keys) instead of NaN for empty arrays, n<2 sample, and zero-variance correlation/zScore",
       "category": "stats-pack",
       "packs": [

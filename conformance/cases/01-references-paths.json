@@ -43,6 +43,7 @@
     {
       "id": "ref-literal-at-string-and-object",
       "title": "Keep text starting with @ as plain text",
+      "summary": "Use $literal for text starting with @ or objects with $ keys.",
       "description": "Escapes leading @ strings and $-keyed objects using $literal only",
       "category": "references-paths",
       "specRef": "ADR-0001 §1; spec/01 §3",
@@ -116,6 +117,7 @@
     {
       "id": "ref-nested-wildcard-flatten",
       "title": "Read one field from every item in nested lists",
+      "summary": "Flattens one level per [*] and skips missing fields.",
       "description": "Nested array wildcards flatten one level per wildcard and omit missing child keys",
       "category": "references-paths",
       "specRef": "ADR-0001 §3; spec/01 §4",
@@ -161,6 +163,7 @@
     {
       "id": "ref-lexical-as-and-root",
       "title": "Use loop variable and root data in $map",
+      "summary": "Use as to name the current item and @@ to read the root object.",
       "description": "Resolves named as binding and @@ root reference inside nested $map",
       "category": "references-paths",
       "specRef": "ADR-0001 §2; spec/01 §5",
