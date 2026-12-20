@@ -352,7 +352,7 @@ function renderGallery(): void {
         <button type="button" class="example-card" data-case-id="${escapeHtml(tc.id)}">
           <div class="example-meta"><span>${escapeHtml(formatCategoryLabel(tc.category))}</span>${badge}</div>
           <h3>${escapeHtml(tc.title ?? tc.id)}</h3>
-          <p>${escapeHtml(tc.description)}</p>
+          ${tc.summary ? `<p>${escapeHtml(tc.summary)}</p>` : ""}
         </button>
       `;
     })

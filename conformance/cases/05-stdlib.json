@@ -43,6 +43,7 @@
     {
       "id": "stdlib-compact-preserves-falsy",
       "title": "Remove empty values while keeping false and 0",
+      "summary": "Drops missing and null values only.",
       "description": "$compact removes MISSING and null only, preserving false, 0, and empty string",
       "category": "stdlib",
       "specRef": "ADR-0005 §1; spec/03 §3.3",
@@ -118,6 +119,7 @@
     {
       "id": "stdlib-merge-replaces-arrays",
       "title": "Combine two objects and replace lists",
+      "summary": "Merges objects deeply and replaces arrays.",
       "description": "$merge deeply merges objects and replaces arrays rather than merging by index",
       "category": "stdlib",
       "specRef": "spec/03 §3.4",
@@ -171,6 +173,7 @@
     {
       "id": "stdlib-mask-short-string-safety",
       "title": "Hide the middle of short text safely",
+      "summary": "Returns only the mask when text is too short.",
       "description": "$mask returns mask verbatim when string length <= keepStart + keepEnd",
       "category": "stdlib",
       "specRef": "spec/03 §2",
@@ -207,6 +210,7 @@
     {
       "id": "stdlib-date-normalizes-utc",
       "title": "Convert dates to UTC time",
+      "summary": "Turns date-only and offset strings into UTC timestamps.",
       "description": "$date normalizes date-only and offset RFC 3339 strings to UTC",
       "category": "stdlib",
       "specRef": "spec/03 §2",
@@ -234,6 +238,7 @@
     {
       "id": "stdlib-reduce-sum-and-empty",
       "title": "Add up numbers in a list",
+      "summary": "Returns the initial value when the list is empty.",
       "description": "$reduce folds items with explicit initial value and returns initial on empty array",
       "category": "stdlib",
       "specRef": "spec/03 §2",
@@ -294,6 +299,7 @@
     {
       "id": "stdlib-mean-empty-missing",
       "title": "Skip empty lists when finding an average",
+      "summary": "Returns missing instead of NaN on an empty list.",
       "description": "$mean returns MISSING on empty array instead of NaN",
       "category": "stdlib",
       "specRef": "spec/03 §3.2",
@@ -345,6 +351,7 @@
     {
       "id": "stdlib-uniq-deep-equal",
       "title": "Remove duplicate objects from a list",
+      "summary": "Compares objects by contents, not by reference.",
       "description": "$uniq deduplicates objects using deep structural equality",
       "category": "stdlib",
       "specRef": "spec/03 §3.3",

@@ -95,6 +95,7 @@ describe("playground helpers", () => {
       {
         id: "one",
         title: "Copy one field",
+        summary: "Keeps nested object shape",
         description: "Match example",
         category: "projection",
         specRef: "ADR-0002",
@@ -123,6 +124,7 @@ describe("playground helpers", () => {
     expect(filterGallery(sample, "projection")).toHaveLength(1);
     expect(filterGallery(sample, "all", "match")).toHaveLength(1);
     expect(filterGallery(sample, "all", "copy one")).toHaveLength(1);
+    expect(filterGallery(sample, "all", "nested object")).toHaveLength(1);
     expect(filterGallery(sample, "all", "copy & rename")).toHaveLength(1);
     expect(formatCategoryLabel("stats-pack")).toBe("Stats");
     expect(formatCategoryLabel("missing-types-errors")).toBe("Missing & Types");
