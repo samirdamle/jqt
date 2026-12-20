@@ -731,7 +731,7 @@ export function callBuiltin(
           best = el as number | string;
         }
       }
-      return best;
+      return best === 0 ? 0 : best;
     }
 
     case "$uniq": {
