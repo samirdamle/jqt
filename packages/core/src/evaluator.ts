@@ -1,4 +1,5 @@
 import { BudgetTracker } from "./budget.js";
+import { validateAgainstSchema } from "./contracts.js";
 import { jqtError } from "./errors.js";
 import { callStatsFunction, STATS_FUNCTION_NAMES } from "./packs/stats.js";
 import { evalSegments, type ParsedPath, setDestination } from "./path.js";
@@ -683,6 +684,12 @@ export function evaluate(
   if (!validateJsonValue(doc, "$")) {
     throw jqtError("INVALID_NUMBER", "eval", "$", "Input document must be valid finite JSON");
   }
+  if (compiled.validateInput && compiled.inputSchema) {
+    const res = validateAgainstSchema(doc, compiled.inputSchema, "$");
+    if (!res.ok) {
+      throw jqtError("CONTRACT_ERROR", "eval", res.path, res.message);
+    }
+  }
   const budget = new BudgetTracker(compiled.budgets);
   const traces = evalOptions.trace ? [] : undefined;
   const ctx: EvalCtx = { compiled, root: doc, mode: compiled.mode, budget, traces };
@@ -702,6 +709,13 @@ export function evaluate(
   const output: JsonValue = compiled.adaptation
     ? evalAdaptation(compiled.adaptation, doc, ctx, provenance)
     : deepClone(doc, "$");
+
+  if (compiled.validateOutput && compiled.outputSchema) {
+    const res = validateAgainstSchema(output, compiled.outputSchema, "$");
+    if (!res.ok) {
+      throw jqtError("CONTRACT_ERROR", "eval", res.path, res.message);
+    }
+  }
 
   const outputBytes = budget.checkOutputSize(output, "$");
   const base = {

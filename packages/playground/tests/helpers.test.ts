@@ -8,6 +8,7 @@ import {
   filterGallery,
   formatBytes,
   formatCategoryLabel,
+  formatInferredType,
   formatShortLabel,
   type GalleryCase,
   MAX_SHARE_HASH_LENGTH,
@@ -33,6 +34,7 @@ describe("playground helpers", () => {
       "TYPE_ERROR",
       "BUDGET_EXCEEDED",
       "EXTENSION_ERROR",
+      "CONTRACT_ERROR",
     ];
     for (const code of codes) {
       expect(explainError({ code, phase: "eval", path: "$", message: "m" }).length).toBeGreaterThan(
@@ -152,5 +154,18 @@ describe("playground helpers", () => {
     expect(formatBytes(42)).toBe("42 B");
     expect(formatBytes(2048)).toBe("2.0 KB");
     expect(formatBytes(2 * 1024 * 1024)).toBe("2.00 MB");
+  });
+
+  it("formats inferred output type in shape and JSON Schema views", () => {
+    const shape = { name: "string", margin: "number" };
+    const schema = {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: { name: { type: "string" }, margin: { type: "number" } },
+      required: ["name", "margin"],
+      additionalProperties: false,
+    };
+    expect(JSON.parse(formatInferredType(shape, schema, "shape"))).toEqual(shape);
+    expect(JSON.parse(formatInferredType(shape, schema, "jsonSchema"))).toEqual(schema);
   });
 });

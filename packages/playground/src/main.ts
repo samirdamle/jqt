@@ -16,8 +16,10 @@ import {
   filterGallery,
   formatBytes,
   formatCategoryLabel,
+  formatInferredType,
   formatShortLabel,
   type GalleryCase,
+  type SchemaView,
   suggestQuickFixes,
 } from "./helpers.js";
 import type { WorkerRequest, WorkerResponse } from "./worker.js";
@@ -119,6 +121,7 @@ const WORKER_TIMEOUT_MS = 300;
 let mode: Mode = "strict";
 let execution: "document" | "batch" = "batch";
 let activeTab: "output" | "trace" | "validator" = "output";
+let activeSchemaView: SchemaView = "shape";
 let activeGalleryFilter = "featured";
 let activePickerFilter = "featured";
 let activeCaseId: string | null = null;
@@ -262,6 +265,12 @@ function renderResult(): void {
   }
 
   if (activeTab === "validator") {
+    const typeLabel = execution === "batch" ? "Output type (per item)" : "Output type";
+    const typeJson = formatInferredType(
+      lastResponse.inferredShape ?? "any",
+      lastResponse.inferredSchema ?? {},
+      activeSchemaView,
+    );
     outputPanel.innerHTML = `
       <div class="trace-list">
         <div class="trace-row"><span>Query format</span><strong style="color:var(--ok-text)">PASS</strong></div>
@@ -269,7 +278,24 @@ function renderResult(): void {
         <div class="trace-row"><span>Regex &amp; limits</span><strong style="color:var(--ok-text)">PASS</strong></div>
         <div class="trace-row"><span>Mode / Input</span><span class="mono">${mode} / ${execution === "batch" ? "list" : "one item"}</span></div>
       </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 8px;">
+        <span style="font-size:12px;font-weight:600;color:var(--muted)">${typeLabel}</span>
+        <fieldset class="segmented reset-fieldset" aria-label="Output type format">
+          <button type="button" data-schema-view="shape" class="seg-btn${activeSchemaView === "shape" ? " active" : ""}">Shape</button>
+          <button type="button" data-schema-view="jsonSchema" class="seg-btn${activeSchemaView === "jsonSchema" ? " active" : ""}">JSON Schema</button>
+        </fieldset>
+      </div>
+      <pre class="output-pre">${escapeHtml(typeJson)}</pre>
     `;
+    outputPanel.querySelectorAll<HTMLButtonElement>("[data-schema-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.dataset.schemaView;
+        if (next === "shape" || next === "jsonSchema") {
+          activeSchemaView = next;
+          renderResult();
+        }
+      });
+    });
     return;
   }
 

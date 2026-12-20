@@ -1,5 +1,6 @@
 import type { ParsedPath } from "./path.js";
 import type { CompiledRegex } from "./regex.js";
+import type { JqtShape } from "./shapes.js";
 import type { Budgets, JsonObject, JsonValue, Mode, RuntimeValue } from "./values.js";
 
 export type ComparisonOp =
@@ -122,6 +123,17 @@ export interface AdaptationAst {
 
 export type PackName = "stats";
 
+export type ContractSchema = JqtShape | JsonObject;
+
+export type DiagnosticCode = "UNKNOWN_INPUT_PATH" | "UNSUPPORTED_SCHEMA_KEYWORD";
+
+export interface Diagnostic {
+  readonly code: DiagnosticCode;
+  readonly severity: "warning";
+  readonly path: string;
+  readonly message: string;
+}
+
 export interface CompiledQuery {
   readonly version: "1.0";
   readonly mode: Mode;
@@ -130,6 +142,11 @@ export interface CompiledQuery {
   readonly query: QueryAst | undefined;
   readonly adaptation: AdaptationAst | undefined;
   readonly extensions: ExtensionRegistry;
+  readonly diagnostics: readonly Diagnostic[];
+  readonly inputSchema?: JsonObject;
+  readonly outputSchema?: JsonObject;
+  readonly validateInput: boolean;
+  readonly validateOutput: boolean;
 }
 
 export type OutputType = "null" | "boolean" | "number" | "string" | "array" | "object" | "any";
@@ -156,6 +173,14 @@ export interface JqtOptions {
   readonly budgets?: Partial<Budgets>;
   readonly packs?: readonly PackName[];
   readonly extensions?: ExtensionRegistry;
+  /** Input contract (JQT Shape or Draft 2020-12 JSON Schema). Defaults open. */
+  readonly in?: ContractSchema;
+  /** Output contract (JQT Shape or Draft 2020-12 JSON Schema). Defaults closed. */
+  readonly out?: ContractSchema;
+  /** Validate input docs against `in` during evaluate(). Default: false. */
+  readonly validateInput?: boolean;
+  /** Validate matched outputs against `out` during evaluate(). Default: false. */
+  readonly validateOutput?: boolean;
 }
 
 export interface ClauseTrace {

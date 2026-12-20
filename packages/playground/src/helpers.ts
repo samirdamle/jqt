@@ -64,6 +64,8 @@ export function explainError(err: StructuredError): string {
       return "The query hit a safety budget (maxSteps, maxDepth, maxTimeoutMs, or maxOutputBytes).";
     case "EXTENSION_ERROR":
       return "Host extension threw an error or returned a non-JSON value.";
+    case "CONTRACT_ERROR":
+      return "The query or payload does not match the declared input or output contract.";
   }
 }
 
@@ -305,4 +307,14 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export type SchemaView = "shape" | "jsonSchema";
+
+export function formatInferredType(
+  inferredShape: unknown,
+  inferredSchema: unknown,
+  view: SchemaView,
+): string {
+  return JSON.stringify(view === "shape" ? inferredShape : inferredSchema, null, 2);
 }

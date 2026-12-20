@@ -2,7 +2,7 @@
 
 **JQT** (JSON Query Transformer, pronounced "Jacket") is a declarative, JSON-native language for querying and transforming JSON documents.
 
-**Current status:** Ready for Phase 1 TDD implementation. All v1 specs (`docs/spec/`), ADRs (`0001`–`0007`), and the JSON conformance suite (`conformance/`) are settled. No package manifest or source code has been scaffolded yet.
+**Current status:** v1 is implemented. The `pnpm` workspace contains `@jqt/core` (engine), `@jqt/cli`, and `@jqt/playground` (GitHub Pages Web Worker demo). Specs (`docs/spec/`), ADRs (`0001`–`0009`), and the JSON conformance suite (`conformance/`, 66 cases including the opt-in `$stats` pack) are settled. `pnpm check` passes with coverage above 80%.
 
 ## Context Pointers
 

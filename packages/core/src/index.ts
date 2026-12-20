@@ -1,4 +1,5 @@
 export { compile } from "./compiler.js";
+export { fromJsonSchema, validateAgainstSchema } from "./contracts.js";
 export { type ErrorCode, type ErrorPhase, JqtError, type StructuredError } from "./errors.js";
 export {
   createJqtTransformStream,
@@ -8,6 +9,17 @@ export {
 } from "./evaluator.js";
 export { STATS_FUNCTION_NAMES } from "./packs/stats.js";
 export {
+  inferOutput,
+  inferOutputSchema,
+  type JqtShape,
+  type ShapeEnum,
+  type ShapeObject,
+  type ShapePrimitive,
+  type ShapeScalar,
+  type ShapeSchemaOptions,
+  shapeToJsonSchema,
+} from "./shapes.js";
+export {
   BUILTIN_FUNCTION_NAMES,
   CORE_FUNCTION_NAMES,
   createExtensionRegistry,
@@ -16,6 +28,9 @@ export {
 export type {
   ClauseTrace,
   CompiledQuery,
+  ContractSchema,
+  Diagnostic,
+  DiagnosticCode,
   EvalOptions,
   EvalResult,
   EvalTelemetry,
