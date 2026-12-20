@@ -9,7 +9,7 @@
 ## 1. Goals
 
 1. Explain the JQT specification (`?`, `@`, `$`, `>`, `&`, `|`, `!`, `=`) in seconds.
-2. Show honest, concrete advantages of JQT over `jq`, JSONPath (RFC 9535), JMESPath, and JSONata.
+2. Show honest, concrete advantages of JQT over `jq`, JSONPath (RFC 9535), and GraphQL.
 3. Provide a rich, categorized gallery of executable examples.
 4. Let users paste custom JSON and run live JQT queries and transformations directly in the browser.
 5. Provide a dedicated validator with plain-language, path-precise errors and quick-fix hints.
@@ -31,7 +31,7 @@ Run the **real JQT v1 engine** (TypeScript ESM or Rust compiled to WASM, chosen 
 ## 3. Information Architecture
 
 1. **Landing Overview:** Positioning ("Swift JSON querying. Smart transformations."), the 4-symbol responsibility table (`?`, `@`, `$`, `>`), and a 5-second interactive transform preview.
-2. **Advantages & Comparison:** Honest side-by-side matrix and runnable comparisons against `jq`, JSONPath (RFC 9535), JMESPath, and JSONata.
+2. **Advantages & Comparison:** Honest side-by-side matrix and runnable comparisons against `jq`, JSONPath (RFC 9535), and GraphQL.
 3. **Interactive Playground:** Three-pane split editor:
    - **Input JSON** (paste/upload/sample datasets, JSON syntax validation).
    - **JQT Query** (editable query with schema-backed linting and autocomplete).
@@ -52,15 +52,15 @@ Run the **real JQT v1 engine** (TypeScript ESM or Rust compiled to WASM, chosen 
 
 Keep comparisons strictly factual and fair.
 
-| Dimension | JQT | `jq` | JSONPath (RFC 9535) | JMESPath | JSONata |
-|---|---|---|---|---|---|
-| Query syntax | Pure JSON | Custom DSL | Path string | Expression string | Expression string |
-| Selection vs. shaping | Explicit `?` and `>` | Pipe filters | Selection only | Combined expression | Combined expression |
-| Missing vs. `null` vs. `false` | Distinct `MISSING` sentinel | `null` conflates missing | Nodelist omits missing | `null` conflates missing | `undefined` (JS-like) |
-| Schema validation | Native Draft 2020-12 JSON Schema | No | No | No | No |
-| Structured errors | `code`, `phase`, `path`, `message` | Text errors | Parser errors | Text errors | Code + position |
-| Controlled extensions | `$ext.<ns>.<fn>` + metadata + budgets | No | Function extensions | Custom functions | Host bindings |
-| Safe defaults | RE2 regex, prototype-key guard, pure | Pure CLI | Query only | Pure | Host-dependent |
+| Dimension | JQT | `jq` | JSONPath (RFC 9535) | GraphQL |
+|---|---|---|---|---|
+| Query syntax | Pure JSON | Custom DSL | Path string | GraphQL query string |
+| Selection vs. shaping | Explicit `?` and `>` | Pipe filters | Selection only | Field selection (aliases only; no transforms) |
+| Missing vs. `null` vs. `false` | Distinct `MISSING` sentinel | `null` conflates missing | Nodelist omits missing | Schema nullability (`null` only) |
+| Schema validation | Native Draft 2020-12 JSON Schema | No | No | GraphQL SDL (server schema) |
+| Structured errors | `code`, `phase`, `path`, `message` | Text errors | Parser errors | `message`, `locations`, `path` |
+| Controlled extensions | `$ext.<ns>.<fn>` + metadata + budgets | No | Function extensions | Server resolvers |
+| Safe defaults | RE2 regex, prototype-key guard, pure | Pure CLI | Query only | Server resolvers (budgets need plugins) |
 
 ---
 
@@ -82,7 +82,7 @@ Keep comparisons strictly factual and fair.
    *Justification:* Makes debugging nested logic faster than inspecting opaque one-liner query languages.
 5. **URL-hash shareable links.** Compress `{ input, query, mode, execution }` into `#...` via browser `CompressionStream` + base64url (with size guard).
    *Justification:* Enables one-click sharing of reproducible bugs and examples with zero backend storage.
-6. **Live side-by-side comparator.** Pair key JQT examples with equivalent `jq`, JSONPath, JMESPath, and JSONata snippets (pre-verified fixtures in CI or labeled reference snippets).
+6. **Live side-by-side comparator.** Pair key JQT examples with equivalent `jq`, JSONPath, and GraphQL snippets (pre-verified fixtures in CI or labeled reference snippets).
    *Justification:* Proves readability and composability objectively.
 7. **Privacy + sandbox budget telemetry badge.** Display "Runs locally in your browser" plus live execution metrics (`elapsed ms`, `steps`, `output size`, budget limits).
    *Justification:* Builds trust for sensitive payloads and substantiates performance claims honestly.

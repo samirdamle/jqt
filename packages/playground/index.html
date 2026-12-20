@@ -221,8 +221,7 @@
                 <th class="col-jqt">JQT v1</th>
                 <th>jq</th>
                 <th>JSONPath (RFC 9535)</th>
-                <th>JMESPath</th>
-                <th>JSONata</th>
+                <th>GraphQL</th>
               </tr>
             </thead>
             <tbody>
@@ -231,48 +230,42 @@
                 <td class="col-jqt">Pure JSON</td>
                 <td>Custom DSL</td>
                 <td>Path string</td>
-                <td>Expression string</td>
-                <td>Expression string</td>
+                <td>GraphQL query string</td>
               </tr>
               <tr>
                 <td>Selection vs. shaping</td>
                 <td class="col-jqt">Explicit <code>?</code> and <code>&gt;</code></td>
                 <td>Pipe filters</td>
                 <td>Selection only</td>
-                <td>Combined</td>
-                <td>Combined</td>
+                <td>Field selection (aliases only; no transforms)</td>
               </tr>
               <tr>
                 <td>Missing vs. <code>null</code> vs. <code>false</code></td>
                 <td class="col-jqt">Distinct <code>MISSING</code> sentinel</td>
                 <td><code>null</code> conflates missing</td>
                 <td>Nodelist omits missing</td>
-                <td><code>null</code> conflates missing</td>
-                <td><code>undefined</code> (JS-like)</td>
+                <td>Schema nullability (<code>null</code> only)</td>
               </tr>
               <tr>
                 <td>JSON Schema validation</td>
                 <td class="col-jqt">Native Draft 2020-12</td>
                 <td>No</td>
                 <td>No</td>
-                <td>No</td>
-                <td>No</td>
+                <td>GraphQL SDL (server schema)</td>
               </tr>
               <tr>
                 <td>Structured errors</td>
                 <td class="col-jqt"><code>code</code>, <code>phase</code>, <code>path</code></td>
                 <td>Text errors</td>
                 <td>Parser errors</td>
-                <td>Text errors</td>
-                <td>Code + position</td>
+                <td><code>message</code>, <code>locations</code>, <code>path</code></td>
               </tr>
               <tr>
                 <td>Safe defaults</td>
                 <td class="col-jqt">RE2 regex, key guard, budgets</td>
                 <td>Pure CLI</td>
                 <td>Query only</td>
-                <td>Pure</td>
-                <td>Host-dependent</td>
+                <td>Server resolvers (budgets need plugins)</td>
               </tr>
             </tbody>
           </table>

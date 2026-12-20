@@ -74,7 +74,7 @@ const COMPARE_SNIPPETS = [
   "?": { "x": { "$exists": false } },
   ">": { "=": ["id"] }
 }`,
-    otherLabel: "jq / JMESPath note",
+    otherLabel: "jq note",
     other: `# In jq: .x == null matches BOTH missing and explicit null.
 # Must explicitly guard with has("x") | not:
 select(has("x") | not) | { id }`,
@@ -96,11 +96,14 @@ select(has("x") | not) | { id }`,
     }
   }
 }`,
-    otherLabel: "JSONata equivalent",
-    other: `{
-  "rows": orders.{
-    "id": id,
-    "currency": $."default.currency"
+    otherLabel: "GraphQL contrast",
+    other: `# GraphQL requires a server schema and resolvers.
+# It selects/aliases fields, but cannot perform
+# arbitrary client-side root joins or masks:
+query {
+  orders {
+    id
+    currency: defaultCurrency # needs server resolver
   }
 }`,
   },
