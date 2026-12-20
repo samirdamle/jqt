@@ -73,14 +73,14 @@ Output:
 
 ## How JQT Compares
 
-| Dimension | JQT | `jq` | JSONPath (RFC 9535) | JMESPath | JSONata |
-| --- | --- | --- | --- | --- | --- |
-| Query syntax | Pure JSON | Custom DSL | Path string | Expression string | Expression string |
-| Query vs. reshape | Explicit `?` and `>` | Pipe filters | Selection only | Combined | Combined |
-| Missing vs. `null` vs. `false` | Distinct `MISSING` sentinel | `null` conflates missing | Nodelist omits missing | `null` conflates missing | `undefined` (JS-like) |
-| Schema validation | Native Draft 2020-12 JSON Schema | No | No | No | No |
-| Structured errors | `code`, `phase`, `path`, `message` | Text errors | Parser errors | Text errors | Code + position |
-| Safe defaults | RE2 regex, `FORBIDDEN_KEY` guard, budgets | Pure CLI | Query only | Pure | Host-dependent |
+| Dimension | JQT | `jq` | JSONPath (RFC 9535) | GraphQL |
+| --- | --- | --- | --- | --- |
+| Query syntax | Pure JSON | Custom DSL | Path string | GraphQL query string |
+| Query vs. reshape | Explicit `?` and `>` | Pipe filters | Selection only | Field selection (aliases only; no transforms) |
+| Missing vs. `null` vs. `false` | Distinct `MISSING` sentinel | `null` conflates missing | Nodelist omits missing | Schema nullability (`null` only) |
+| Schema validation | Native Draft 2020-12 JSON Schema | No | No | GraphQL SDL (server schema) |
+| Structured errors | `code`, `phase`, `path`, `message` | Text errors | Parser errors | `message`, `locations`, `path` |
+| Safe defaults | RE2 regex, `FORBIDDEN_KEY` guard, budgets | Pure CLI | Query only | Server resolvers (budgets need plugins) |
 
 ## Quick Start (Workspace)
 
