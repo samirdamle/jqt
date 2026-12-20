@@ -1,0 +1,147 @@
+{
+  "suite": "04-missing-types-errors",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "missing-not-equal-to-null",
+      "description": "Field equality with null matches explicit null only and never MISSING",
+      "category": "missing-types-errors",
+      "specRef": "ADR-0004 §1; spec/02 §2",
+      "mode": "strict",
+      "execution": "batch",
+      "galleryFeatured": true,
+      "query": {
+        "?": { "x": { "=": null } },
+        ">": { "=": ["id"] }
+      },
+      "input": [
+        { "id": "missing" },
+        { "id": "null", "x": null },
+        { "id": "false", "x": false }
+      ],
+      "expected": {
+        "kind": "match",
+        "output": [{ "id": "null" }]
+      }
+    },
+    {
+      "id": "exists-distinguishes-missing-null-false",
+      "description": "$exists: false matches MISSING only; explicit null and false exist",
+      "category": "missing-types-errors",
+      "specRef": "ADR-0004 §1; spec/02 §6",
+      "mode": "strict",
+      "execution": "batch",
+      "query": {
+        "?": { "x": { "$exists": false } },
+        ">": { "=": ["id"] }
+      },
+      "input": [
+        { "id": "missing" },
+        { "id": "null", "x": null },
+        { "id": "false", "x": false }
+      ],
+      "expected": {
+        "kind": "match",
+        "output": [{ "id": "missing" }]
+      }
+    },
+    {
+      "id": "missing-expression-omitted",
+      "description": "Missing expression value omits the output key; $if without else returns MISSING",
+      "category": "missing-types-errors",
+      "specRef": "ADR-0004 §1; spec/02 §9",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "present": "@a",
+          "absent": "@missing",
+          "opt": { "$if": { "when": { "@a": { "$gt": 100 } }, "then": "big" } }
+        }
+      },
+      "input": { "a": 5 },
+      "expected": {
+        "kind": "match",
+        "output": { "present": 5 }
+      }
+    },
+    {
+      "id": "strict-no-type-coercion-eq",
+      "description": "String '100' does not equal number 100 and false does not equal 0",
+      "category": "missing-types-errors",
+      "specRef": "ADR-0004 §2; spec/02 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "|": [
+            { "n": { "=": 100 } },
+            { "b": { "=": 0 } }
+          ]
+        }
+      },
+      "input": { "n": "100", "b": false },
+      "expected": { "kind": "noMatch" }
+    },
+    {
+      "id": "strict-mismatched-ordering-error",
+      "description": "Ordering comparison between string and number raises TYPE_ERROR in strict mode",
+      "category": "missing-types-errors",
+      "specRef": "spec/02 §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": { "?": { "age": { "$gte": 18 } } },
+      "input": { "age": "21" },
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "lenient-mismatched-ordering-false",
+      "description": "Ordering comparison between string and number returns false in lenient mode",
+      "category": "missing-types-errors",
+      "specRef": "spec/02 §3; spec/02 §11",
+      "mode": "lenient",
+      "execution": "document",
+      "query": { "?": { "age": { "$gte": 18 } } },
+      "input": { "age": "21" },
+      "expected": { "kind": "noMatch" }
+    },
+    {
+      "id": "not-does-not-swallow-error",
+      "description": "Logical NOT propagates TYPE_ERROR in strict mode instead of returning true",
+      "category": "missing-types-errors",
+      "specRef": "spec/02 §8",
+      "mode": "strict",
+      "execution": "document",
+      "query": { "?": { "!": { "age": { "$gte": 18 } } } },
+      "input": { "age": "21" },
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "short-circuit-avoids-error",
+      "description": "Left-to-right short-circuit prevents evaluating right branch after false",
+      "category": "missing-types-errors",
+      "specRef": "spec/02 §8",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "&": [
+            { "enabled": { "=": true } },
+            { "age": { "$gte": 18 } }
+          ]
+        }
+      },
+      "input": { "enabled": false, "age": "invalid" },
+      "expected": { "kind": "noMatch" }
+    }
+  ]
+}
