@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/samirdamle/jqt/blob/main/docs/spec/jqt-v1.schema.json",
+  "title": "JQT v1 Query Document",
+  "description": "Structural JSON Schema (Draft 2020-12) for JQT v1 query and transformation documents. Static rules requiring cross-field analysis (no shadowing, no intra-'=' collisions, valid JSON string escapes inside bracket keys) are enforced by the validator per docs/spec/01-grammar-and-paths.md.",
+  "type": "object",
+  "properties": {
+    "?": { "$ref": "#/$defs/TopLevelQuery" },
+    ">": { "$ref": "#/$defs/Adaptation" }
+  },
+  "additionalProperties": false,
+  "anyOf": [
+    { "required": ["?"] },
+    { "required": [">"] }
+  ],
+  "$defs": {
+    "Identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "not": {
+        "enum": ["true", "false", "null"]
+      }
+    },
+    "ForbiddenKey": {
+      "enum": ["__proto__", "constructor", "prototype"]
+    },
+    "SafeOutputKey": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "anyOf": [
+          { "$ref": "#/$defs/ForbiddenKey" },
+          { "pattern": "^\\$" }
+        ]
+      }
+    },
+    "PathString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^([A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\])(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\])*$",
+      "not": {
+        "pattern": "(^|\\.|\\[\"|\\[)(__proto__|constructor|prototype)($|\\.|\"\\]|\\[)"
+      }
+    },
+    "DestinationPathString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^([A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\])(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\])*$",
+      "not": {
+        "pattern": "(^|\\.|\\[\"|\\[)(__proto__|constructor|prototype)($|\\.|\"\\]|\\[)"
+      }
+    },
+    "ReferenceString": {
+      "type": "string",
+      "pattern": "^@(@(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\])*|([A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\])(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\])*)?$",
+      "not": {
+        "pattern": "(^@@?\\.?|\\.|\\[\"|\\[)(__proto__|constructor|prototype)($|\\.|\"\\]|\\[)"
+      }
+    },
+    "TopLevelQuery": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["&"],
+          "properties": {
+            "&": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/TopLevelQuery" }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["|"],
+          "properties": {
+            "|": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/TopLevelQuery" }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["!"],
+          "properties": {
+            "!": { "$ref": "#/$defs/TopLevelQuery" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "allOf": [
+              { "$ref": "#/$defs/PathString" },
+              {
+                "not": {
+                  "enum": ["&", "|", "!"]
+                }
+              }
+            ]
+          },
+          "additionalProperties": { "$ref": "#/$defs/ComparisonObj" }
+        }
+      ]
+    },
+    "ExprQuery": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["&"],
+          "properties": {
+            "&": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/ExprQuery" }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["|"],
+          "properties": {
+            "|": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/ExprQuery" }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["!"],
+          "properties": {
+            "!": { "$ref": "#/$defs/ExprQuery" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/ReferenceString" },
+          "additionalProperties": { "$ref": "#/$defs/ComparisonObj" }
+        }
+      ]
+    },
+    "ComparisonObj": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "=": true,
+        "!=": true,
+        "~": { "type": "string" },
+        "$gt": true,
+        "$gte": true,
+        "$lt": true,
+        "$lte": true,
+        "$in": { "type": "array" },
+        "$exists": { "type": "boolean" },
+        "$contains": true
+      },
+      "additionalProperties": false
+    },
+    "Projection": {
+      "oneOf": [
+        { "const": true },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/PathString" }
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/PathString" },
+          "additionalProperties": { "$ref": "#/$defs/DestinationPathString" }
+        }
+      ]
+    },
+    "Adaptation": {
+      "type": "object",
+      "properties": {
+        "=": { "$ref": "#/$defs/Projection" }
+      },
+      "propertyNames": {
+        "anyOf": [
+          { "const": "=" },
+          { "$ref": "#/$defs/SafeOutputKey" }
+        ]
+      },
+      "additionalProperties": { "$ref": "#/$defs/Expression" }
+    },
+    "FunctionName": {
+      "type": "string",
+      "pattern": "^\\$([a-z][A-Za-z0-9]*|ext\\.[a-z][A-Za-z0-9_]*\\.[a-z][A-Za-z0-9_]*)$",
+      "not": {
+        "enum": ["$literal", "$if", "$map", "$filter"]
+      }
+    },
+    "Expression": {
+      "oneOf": [
+        { "type": ["null", "boolean", "number"] },
+        {
+          "type": "string",
+          "not": { "pattern": "^@" }
+        },
+        { "$ref": "#/$defs/ReferenceString" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Expression" }
+        },
+        {
+          "type": "object",
+          "required": ["$literal"],
+          "properties": {
+            "$literal": true
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["$if"],
+          "properties": {
+            "$if": {
+              "type": "object",
+              "required": ["when", "then"],
+              "properties": {
+                "when": { "$ref": "#/$defs/ExprQuery" },
+                "then": { "$ref": "#/$defs/Expression" },
+                "else": { "$ref": "#/$defs/Expression" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["$map"],
+          "properties": {
+            "$map": {
+              "type": "object",
+              "required": ["input", "as", "value"],
+              "properties": {
+                "input": { "$ref": "#/$defs/Expression" },
+                "as": { "$ref": "#/$defs/Identifier" },
+                "value": { "$ref": "#/$defs/Expression" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["$filter"],
+          "properties": {
+            "$filter": {
+              "type": "object",
+              "required": ["input", "as", "where"],
+              "properties": {
+                "input": { "$ref": "#/$defs/Expression" },
+                "as": { "$ref": "#/$defs/Identifier" },
+                "where": { "$ref": "#/$defs/ExprQuery" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/FunctionName" },
+          "additionalProperties": { "$ref": "#/$defs/Expression" }
+        },
+        {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/SafeOutputKey" },
+          "additionalProperties": { "$ref": "#/$defs/Expression" }
+        }
+      ]
+    }
+  }
+}

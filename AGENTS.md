@@ -13,6 +13,7 @@ Read the relevant section of [`docs/plans/jqt-proposal.md`](docs/plans/jqt-propo
 - **Arrays, scoping, and nested transforms** (`$map`, `$filter`, `$reduce`, `as` bindings): read §5.2 and §8.
 - **Edge cases** (missing vs. `null` vs. `false`, type coercion, copy behavior, errors, path grammar, execution model, purity): read §10.
 - **Settled design decisions (ADR-0001 through ADR-0005):** read [`docs/adr/README.md`](docs/adr/README.md).
+- **Formal v1 grammar, path EBNF, and JSON Schema:** read [`docs/spec/01-grammar-and-paths.md`](docs/spec/01-grammar-and-paths.md) and [`docs/spec/jqt-v1.schema.json`](docs/spec/jqt-v1.schema.json).
 - **Design principles and decision index:** read §12 and §13.
 
 ## Core Architecture
