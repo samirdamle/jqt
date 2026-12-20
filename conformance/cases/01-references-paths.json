@@ -4,6 +4,7 @@
   "cases": [
     {
       "id": "ref-dot-and-index",
+      "title": "Read a nested field and list item",
       "description": "Reads nested object fields and array index elements with @ references",
       "category": "references-paths",
       "specRef": "ADR-0001 §3; spec/01 §4",
@@ -17,16 +18,31 @@
         }
       },
       "input": {
-        "customer": { "profile": { "name": "Ada" } },
-        "orders": [{ "amount": 200 }, { "amount": 350 }]
+        "customer": {
+          "profile": {
+            "name": "Ada"
+          }
+        },
+        "orders": [
+          {
+            "amount": 200
+          },
+          {
+            "amount": 350
+          }
+        ]
       },
       "expected": {
         "kind": "match",
-        "output": { "customer": "Ada", "firstAmount": 200 }
+        "output": {
+          "customer": "Ada",
+          "firstAmount": 200
+        }
       }
     },
     {
       "id": "ref-literal-at-string-and-object",
+      "title": "Keep text starting with @ as plain text",
       "description": "Escapes leading @ strings and $-keyed objects using $literal only",
       "category": "references-paths",
       "specRef": "ADR-0001 §1; spec/01 §3",
@@ -35,18 +51,36 @@
       "galleryFeatured": true,
       "query": {
         ">": {
-          "handle": { "$literal": "@john" },
-          "rawObj": { "$literal": { "$concat": ["a", "b"] } }
+          "handle": {
+            "$literal": "@john"
+          },
+          "rawObj": {
+            "$literal": {
+              "$concat": [
+                "a",
+                "b"
+              ]
+            }
+          }
         }
       },
       "input": {},
       "expected": {
         "kind": "match",
-        "output": { "handle": "@john", "rawObj": { "$concat": ["a", "b"] } }
+        "output": {
+          "handle": "@john",
+          "rawObj": {
+            "$concat": [
+              "a",
+              "b"
+            ]
+          }
+        }
       }
     },
     {
       "id": "ref-quoted-bracket-keys",
+      "title": "Read keys with dots, brackets, or quotes",
       "description": "Reads keys with dots, brackets, quotes, and leading $ using JSON-escaped bracket syntax",
       "category": "references-paths",
       "specRef": "ADR-0001 §3; spec/01 §4",
@@ -60,17 +94,28 @@
         }
       },
       "input": {
-        "user": { "first.name": "Grace" },
-        "data": { "a[0]": "ok" },
-        "meta": { "$id": "u-1" }
+        "user": {
+          "first.name": "Grace"
+        },
+        "data": {
+          "a[0]": "ok"
+        },
+        "meta": {
+          "$id": "u-1"
+        }
       },
       "expected": {
         "kind": "match",
-        "output": { "dotted": "Grace", "indexed": "ok", "dollar": "u-1" }
+        "output": {
+          "dotted": "Grace",
+          "indexed": "ok",
+          "dollar": "u-1"
+        }
       }
     },
     {
       "id": "ref-nested-wildcard-flatten",
+      "title": "Read one field from every item in nested lists",
       "description": "Nested array wildcards flatten one level per wildcard and omit missing child keys",
       "category": "references-paths",
       "specRef": "ADR-0001 §3; spec/01 §4",
@@ -84,17 +129,38 @@
       },
       "input": {
         "orders": [
-          { "items": [{ "sku": "A1" }, { "note": "gift" }] },
-          { "items": [{ "sku": "B2" }] }
+          {
+            "items": [
+              {
+                "sku": "A1"
+              },
+              {
+                "note": "gift"
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "sku": "B2"
+              }
+            ]
+          }
         ]
       },
       "expected": {
         "kind": "match",
-        "output": { "skus": ["A1", "B2"] }
+        "output": {
+          "skus": [
+            "A1",
+            "B2"
+          ]
+        }
       }
     },
     {
       "id": "ref-lexical-as-and-root",
+      "title": "Use loop variable and root data in $map",
       "description": "Resolves named as binding and @@ root reference inside nested $map",
       "category": "references-paths",
       "specRef": "ADR-0001 §2; spec/01 §5",
@@ -117,20 +183,34 @@
       },
       "input": {
         "default.currency": "USD",
-        "orders": [{ "id": 1 }, { "id": 2 }]
+        "orders": [
+          {
+            "id": 1
+          },
+          {
+            "id": 2
+          }
+        ]
       },
       "expected": {
         "kind": "match",
         "output": {
           "rows": [
-            { "id": 1, "currency": "USD" },
-            { "id": 2, "currency": "USD" }
+            {
+              "id": 1,
+              "currency": "USD"
+            },
+            {
+              "id": 2,
+              "currency": "USD"
+            }
           ]
         }
       }
     },
     {
       "id": "ref-shadowed-binding-error",
+      "title": "Block reusing a loop variable name",
       "description": "Rejects nested as binding that shadows an enclosing active binding",
       "category": "references-paths",
       "specRef": "ADR-0001 §2; spec/01 §5",
@@ -153,7 +233,15 @@
           }
         }
       },
-      "input": { "groups": [{ "items": [1] }] },
+      "input": {
+        "groups": [
+          {
+            "items": [
+              1
+            ]
+          }
+        ]
+      },
       "expected": {
         "kind": "error",
         "code": "SHADOWED_BINDING",
@@ -162,13 +250,23 @@
     },
     {
       "id": "ref-invalid-negative-index",
+      "title": "Block negative list indexes",
       "description": "Rejects negative array indexes in reference paths",
       "category": "references-paths",
       "specRef": "ADR-0001 §3; spec/01 §4",
       "mode": "strict",
       "execution": "document",
-      "query": { ">": { "last": "@orders[-1]" } },
-      "input": { "orders": [1, 2] },
+      "query": {
+        ">": {
+          "last": "@orders[-1]"
+        }
+      },
+      "input": {
+        "orders": [
+          1,
+          2
+        ]
+      },
       "expected": {
         "kind": "error",
         "code": "INVALID_PATH",
@@ -177,12 +275,17 @@
     },
     {
       "id": "ref-forbidden-proto-key",
+      "title": "Block unsafe __proto__ key",
       "description": "Rejects prototype-pollution key __proto__ in reference path",
       "category": "references-paths",
       "specRef": "spec/01 §6; ADR-0005 §1",
       "mode": "strict",
       "execution": "document",
-      "query": { ">": { "bad": "@__proto__.polluted" } },
+      "query": {
+        ">": {
+          "bad": "@__proto__.polluted"
+        }
+      },
       "input": {},
       "expected": {
         "kind": "error",
@@ -192,13 +295,20 @@
     },
     {
       "id": "ref-forbidden-proto-key-lenient",
+      "title": "Block unsafe __proto__ key in Lenient mode",
       "description": "FORBIDDEN_KEY still fails in lenient mode",
       "category": "references-paths",
       "specRef": "spec/01 §6; spec/02 §10",
       "mode": "lenient",
       "execution": "document",
-      "query": { ">": { "bad": "@a[\"constructor\"]" } },
-      "input": { "a": {} },
+      "query": {
+        ">": {
+          "bad": "@a[\"constructor\"]"
+        }
+      },
+      "input": {
+        "a": {}
+      },
       "expected": {
         "kind": "error",
         "code": "FORBIDDEN_KEY",

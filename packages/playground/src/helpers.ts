@@ -14,6 +14,7 @@ export interface QuickFix {
 
 export interface GalleryCase {
   readonly id: string;
+  readonly title?: string;
   readonly description: string;
   readonly category: string;
   readonly specRef: string;
@@ -129,6 +130,20 @@ export function buildConformanceCase(
   return JSON.stringify(payload, null, 2);
 }
 
+export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
+  "references-paths": "Fields & Paths",
+  projection: "Copy & Rename",
+  "query-operators": "Filters",
+  "missing-types-errors": "Missing & Types",
+  stdlib: "Functions",
+  "stats-pack": "Stats",
+  "extensions-budgets": "Extensions & Limits",
+};
+
+export function formatCategoryLabel(category: string): string {
+  return CATEGORY_LABELS[category] ?? category;
+}
+
 export function filterGallery(
   cases: readonly GalleryCase[],
   filter: string,
@@ -144,8 +159,10 @@ export function filterGallery(
     if (needle.length === 0) return true;
     return (
       tc.id.toLowerCase().includes(needle) ||
+      (tc.title?.toLowerCase().includes(needle) ?? false) ||
       tc.description.toLowerCase().includes(needle) ||
-      tc.category.toLowerCase().includes(needle)
+      tc.category.toLowerCase().includes(needle) ||
+      formatCategoryLabel(tc.category).toLowerCase().includes(needle)
     );
   });
 }

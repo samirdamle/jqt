@@ -4,12 +4,23 @@
   "cases": [
     {
       "id": "stats-opt-in-required",
+      "title": "Require enabling the stats pack",
       "description": "Rejects $stats.median with UNKNOWN_FUNCTION when stats pack is not enabled",
       "category": "stats-pack",
       "specRef": "ADR-0009 §1; spec/04 §1",
       "mode": "strict",
       "execution": "document",
-      "query": { ">": { "m": { "$stats.median": [1, 2, 3] } } },
+      "query": {
+        ">": {
+          "m": {
+            "$stats.median": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      },
       "input": {},
       "expected": {
         "kind": "error",
@@ -19,19 +30,51 @@
     },
     {
       "id": "stats-median-and-mode-ties",
+      "title": "Find the median and most common values",
       "description": "Computes R-7 median on odd/even arrays and returns all tied modes sorted ascending",
       "category": "stats-pack",
-      "packs": ["stats"],
+      "packs": [
+        "stats"
+      ],
       "specRef": "ADR-0009 §2–§3; spec/04 §2",
       "mode": "strict",
       "execution": "document",
       "galleryFeatured": true,
       "query": {
         ">": {
-          "medOdd": { "$stats.median": [30, 10, 20] },
-          "medEven": { "$stats.median": [10, 40, 20, 30] },
-          "modesNum": { "$stats.mode": [3, 1, 2, 3, 1] },
-          "modesStr": { "$stats.mode": ["b", "a", "b", "a", "c"] }
+          "medOdd": {
+            "$stats.median": [
+              30,
+              10,
+              20
+            ]
+          },
+          "medEven": {
+            "$stats.median": [
+              10,
+              40,
+              20,
+              30
+            ]
+          },
+          "modesNum": {
+            "$stats.mode": [
+              3,
+              1,
+              2,
+              3,
+              1
+            ]
+          },
+          "modesStr": {
+            "$stats.mode": [
+              "b",
+              "a",
+              "b",
+              "a",
+              "c"
+            ]
+          }
         }
       },
       "input": {},
@@ -40,46 +83,142 @@
         "output": {
           "medOdd": 20,
           "medEven": 25,
-          "modesNum": [1, 3],
-          "modesStr": ["a", "b"]
+          "modesNum": [
+            1,
+            3
+          ],
+          "modesStr": [
+            "a",
+            "b"
+          ]
         }
       }
     },
     {
       "id": "stats-percentile-quantile-iqr-range",
+      "title": "Find percentiles, spread, and range",
       "description": "Computes R-7 percentile, quantile, IQR, and range",
       "category": "stats-pack",
-      "packs": ["stats"],
+      "packs": [
+        "stats"
+      ],
       "specRef": "spec/04 §1–§2",
       "mode": "strict",
       "execution": "document",
       "query": {
         ">": {
-          "p25": { "$stats.percentile": { "input": [1, 2, 3, 4, 5], "p": 25 } },
-          "q75": { "$stats.quantile": { "input": [1, 2, 3, 4, 5], "q": 0.75 } },
-          "iqr": { "$stats.iqr": [1, 2, 3, 4, 5] },
-          "rng": { "$stats.range": [1, 2, 3, 4, 5] }
+          "p25": {
+            "$stats.percentile": {
+              "input": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "p": 25
+            }
+          },
+          "q75": {
+            "$stats.quantile": {
+              "input": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "q": 0.75
+            }
+          },
+          "iqr": {
+            "$stats.iqr": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          "rng": {
+            "$stats.range": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          }
         }
       },
       "input": {},
       "expected": {
         "kind": "match",
-        "output": { "p25": 2, "q75": 4, "iqr": 2, "rng": 4 }
+        "output": {
+          "p25": 2,
+          "q75": 4,
+          "iqr": 2,
+          "rng": 4
+        }
       }
     },
     {
       "id": "stats-variance-stddev-sample-vs-pop",
+      "title": "Find variance and standard deviation",
       "description": "Uses sample (n-1) by default and population (n) when sample is false",
       "category": "stats-pack",
-      "packs": ["stats"],
+      "packs": [
+        "stats"
+      ],
       "specRef": "ADR-0009 §3; spec/04 §2",
       "mode": "strict",
       "execution": "document",
       "query": {
         ">": {
-          "varSample": { "$stats.variance": { "input": [2, 4, 4, 4, 5, 5, 7, 9] } },
-          "varPop": { "$stats.variance": { "input": [2, 4, 4, 4, 5, 5, 7, 9], "sample": false } },
-          "sdPop": { "$stats.stdDev": { "input": [2, 4, 4, 4, 5, 5, 7, 9], "sample": false } }
+          "varSample": {
+            "$stats.variance": {
+              "input": [
+                2,
+                4,
+                4,
+                4,
+                5,
+                5,
+                7,
+                9
+              ]
+            }
+          },
+          "varPop": {
+            "$stats.variance": {
+              "input": [
+                2,
+                4,
+                4,
+                4,
+                5,
+                5,
+                7,
+                9
+              ],
+              "sample": false
+            }
+          },
+          "sdPop": {
+            "$stats.stdDev": {
+              "input": [
+                2,
+                4,
+                4,
+                4,
+                5,
+                5,
+                7,
+                9
+              ],
+              "sample": false
+            }
+          }
         }
       },
       "input": {},
@@ -94,17 +233,60 @@
     },
     {
       "id": "stats-cov-corr-zscore",
+      "title": "Measure correlation and z-scores",
       "description": "Computes sample covariance, Pearson correlation, and standardized z-scores",
       "category": "stats-pack",
-      "packs": ["stats"],
+      "packs": [
+        "stats"
+      ],
       "specRef": "spec/04 §2",
       "mode": "strict",
       "execution": "document",
       "query": {
         ">": {
-          "cov": { "$stats.covariance": { "x": [1, 2, 3], "y": [2, 4, 6] } },
-          "corr": { "$stats.correlation": { "x": [1, 2, 3], "y": [2, 4, 6] } },
-          "z": { "$stats.zScore": { "input": [2, 4, 4, 4, 5, 5, 7, 9], "sample": false } }
+          "cov": {
+            "$stats.covariance": {
+              "x": [
+                1,
+                2,
+                3
+              ],
+              "y": [
+                2,
+                4,
+                6
+              ]
+            }
+          },
+          "corr": {
+            "$stats.correlation": {
+              "x": [
+                1,
+                2,
+                3
+              ],
+              "y": [
+                2,
+                4,
+                6
+              ]
+            }
+          },
+          "z": {
+            "$stats.zScore": {
+              "input": [
+                2,
+                4,
+                4,
+                4,
+                5,
+                5,
+                7,
+                9
+              ],
+              "sample": false
+            }
+          }
         }
       },
       "input": {},
@@ -113,22 +295,42 @@
         "output": {
           "cov": 2,
           "corr": 1,
-          "z": [-1.5, -0.5, -0.5, -0.5, 0, 0, 1, 2]
+          "z": [
+            -1.5,
+            -0.5,
+            -0.5,
+            -0.5,
+            0,
+            0,
+            1,
+            2
+          ]
         }
       }
     },
     {
       "id": "stats-describe-summary",
+      "title": "Build a quick summary of a number list",
       "description": "Builds full describe summary object with count, quartiles, mean, spread",
       "category": "stats-pack",
-      "packs": ["stats"],
+      "packs": [
+        "stats"
+      ],
       "specRef": "spec/04 §2",
       "mode": "strict",
       "execution": "document",
       "galleryFeatured": true,
       "query": {
         ">": {
-          "summary": { "$stats.describe": [1, 2, 3, 4, 5] }
+          "summary": {
+            "$stats.describe": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          }
         }
       },
       "input": {},
@@ -153,36 +355,85 @@
     },
     {
       "id": "stats-empty-and-zero-var-return-missing",
+      "title": "Skip empty lists instead of returning NaN",
       "description": "Returns MISSING (omits keys) instead of NaN for empty arrays, n<2 sample, and zero-variance correlation/zScore",
       "category": "stats-pack",
-      "packs": ["stats"],
+      "packs": [
+        "stats"
+      ],
       "specRef": "ADR-0009 §3; spec/04 §1",
       "mode": "strict",
       "execution": "document",
       "query": {
         ">": {
           "ok": true,
-          "emptyMed": { "$stats.median": [] },
-          "singleVar": { "$stats.variance": { "input": [5] } },
-          "constCorr": { "$stats.correlation": { "x": [3, 3, 3], "y": [1, 2, 3] } },
-          "constZ": { "$stats.zScore": { "input": [3, 3, 3] } }
+          "emptyMed": {
+            "$stats.median": []
+          },
+          "singleVar": {
+            "$stats.variance": {
+              "input": [
+                5
+              ]
+            }
+          },
+          "constCorr": {
+            "$stats.correlation": {
+              "x": [
+                3,
+                3,
+                3
+              ],
+              "y": [
+                1,
+                2,
+                3
+              ]
+            }
+          },
+          "constZ": {
+            "$stats.zScore": {
+              "input": [
+                3,
+                3,
+                3
+              ]
+            }
+          }
         }
       },
       "input": {},
       "expected": {
         "kind": "match",
-        "output": { "ok": true }
+        "output": {
+          "ok": true
+        }
       }
     },
     {
       "id": "stats-percentile-out-of-range-error",
+      "title": "Block a percentile over 100",
       "description": "Rejects percentile p > 100 with TYPE_ERROR in strict mode",
       "category": "stats-pack",
-      "packs": ["stats"],
+      "packs": [
+        "stats"
+      ],
       "specRef": "spec/04 §2",
       "mode": "strict",
       "execution": "document",
-      "query": { ">": { "bad": { "$stats.percentile": { "input": [1, 2], "p": 150 } } } },
+      "query": {
+        ">": {
+          "bad": {
+            "$stats.percentile": {
+              "input": [
+                1,
+                2
+              ],
+              "p": 150
+            }
+          }
+        }
+      },
       "input": {},
       "expected": {
         "kind": "error",
@@ -192,13 +443,30 @@
     },
     {
       "id": "stats-cov-length-mismatch-error",
+      "title": "Block comparing lists of different lengths",
       "description": "Rejects covariance with unequal array lengths",
       "category": "stats-pack",
-      "packs": ["stats"],
+      "packs": [
+        "stats"
+      ],
       "specRef": "spec/04 §2",
       "mode": "strict",
       "execution": "document",
-      "query": { ">": { "bad": { "$stats.covariance": { "x": [1, 2], "y": [1] } } } },
+      "query": {
+        ">": {
+          "bad": {
+            "$stats.covariance": {
+              "x": [
+                1,
+                2
+              ],
+              "y": [
+                1
+              ]
+            }
+          }
+        }
+      },
       "input": {},
       "expected": {
         "kind": "error",

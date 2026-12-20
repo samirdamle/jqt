@@ -4,6 +4,7 @@
   "cases": [
     {
       "id": "proj-nested-path-preserves-shape",
+      "title": "Copy a nested field and keep its shape",
       "description": "Copying a nested path preserves nested output structure and omits missing fields while preserving null",
       "category": "projection",
       "specRef": "ADR-0002 §1; ADR-0004 §1",
@@ -12,19 +13,33 @@
       "galleryFeatured": true,
       "query": {
         ">": {
-          "=": ["profile.id", "profile.nickname", "profile.absent"]
+          "=": [
+            "profile.id",
+            "profile.nickname",
+            "profile.absent"
+          ]
         }
       },
       "input": {
-        "profile": { "id": 42, "nickname": null, "secret": "hidden" }
+        "profile": {
+          "id": 42,
+          "nickname": null,
+          "secret": "hidden"
+        }
       },
       "expected": {
         "kind": "match",
-        "output": { "profile": { "id": 42, "nickname": null } }
+        "output": {
+          "profile": {
+            "id": 42,
+            "nickname": null
+          }
+        }
       }
     },
     {
       "id": "proj-rename-source-to-dest",
+      "title": "Rename fields in the output",
       "description": "Object form of = maps source path to destination path",
       "category": "projection",
       "specRef": "ADR-0002 §2",
@@ -39,14 +54,25 @@
           }
         }
       },
-      "input": { "first_name": "Ada", "profile": { "id": 7 } },
+      "input": {
+        "first_name": "Ada",
+        "profile": {
+          "id": 7
+        }
+      },
       "expected": {
         "kind": "match",
-        "output": { "firstName": "Ada", "user": { "id": 7 } }
+        "output": {
+          "firstName": "Ada",
+          "user": {
+            "id": 7
+          }
+        }
       }
     },
     {
       "id": "proj-copy-all-with-override",
+      "title": "Copy all fields and change one",
       "description": "Copy-all deep copies source and explicit > field overrides target key",
       "category": "projection",
       "specRef": "ADR-0002 §3–§4",
@@ -69,19 +95,24 @@
       "input": {
         "id": 1,
         "email": "alice@example.com",
-        "meta": { "active": true }
+        "meta": {
+          "active": true
+        }
       },
       "expected": {
         "kind": "match",
         "output": {
           "id": 1,
           "email": "al***.com",
-          "meta": { "active": true }
+          "meta": {
+            "active": true
+          }
         }
       }
     },
     {
       "id": "proj-deep-override-replaces-key",
+      "title": "Replace a whole copied object",
       "description": "Explicit > key overriding an object from '=': true replaces the whole key instead of deep-merging",
       "category": "projection",
       "specRef": "ADR-0002 §4; spec/01 §3",
@@ -90,17 +121,31 @@
       "query": {
         ">": {
           "=": true,
-          "profile": { "role": "admin" }
+          "profile": {
+            "role": "admin"
+          }
         }
       },
-      "input": { "id": 1, "profile": { "name": "Ada", "team": "core" } },
+      "input": {
+        "id": 1,
+        "profile": {
+          "name": "Ada",
+          "team": "core"
+        }
+      },
       "expected": {
         "kind": "match",
-        "output": { "id": 1, "profile": { "role": "admin" } }
+        "output": {
+          "id": 1,
+          "profile": {
+            "role": "admin"
+          }
+        }
       }
     },
     {
       "id": "proj-collision-duplicate-dest-error",
+      "title": "Block writing two fields to the same name",
       "description": "Rejects duplicate destination paths inside the same = map",
       "category": "projection",
       "specRef": "ADR-0002 §4; spec/01 §3",
@@ -108,10 +153,16 @@
       "execution": "document",
       "query": {
         ">": {
-          "=": { "a": "id", "b": "id" }
+          "=": {
+            "a": "id",
+            "b": "id"
+          }
         }
       },
-      "input": { "a": 1, "b": 2 },
+      "input": {
+        "a": 1,
+        "b": 2
+      },
       "expected": {
         "kind": "error",
         "code": "COLLISION_ERROR",
@@ -120,6 +171,7 @@
     },
     {
       "id": "proj-collision-prefix-overlap-error",
+      "title": "Block overlapping output paths",
       "description": "Rejects prefix-overlapping destination paths inside the same = map",
       "category": "projection",
       "specRef": "spec/01 §3",
@@ -127,10 +179,16 @@
       "execution": "document",
       "query": {
         ">": {
-          "=": { "raw": "user", "id": "user.id" }
+          "=": {
+            "raw": "user",
+            "id": "user.id"
+          }
         }
       },
-      "input": { "raw": {}, "id": 5 },
+      "input": {
+        "raw": {},
+        "id": 5
+      },
       "expected": {
         "kind": "error",
         "code": "COLLISION_ERROR",
@@ -139,24 +197,35 @@
     },
     {
       "id": "proj-empty-adaptation-valid",
+      "title": "Return an empty object with {}",
       "description": "Empty adaptation object is valid and returns an empty object",
       "category": "projection",
       "specRef": "spec/01 §3",
       "mode": "strict",
       "execution": "document",
-      "query": { ">": {} },
-      "input": { "a": 1 },
-      "expected": { "kind": "match", "output": {} }
+      "query": {
+        ">": {}
+      },
+      "input": {
+        "a": 1
+      },
+      "expected": {
+        "kind": "match",
+        "output": {}
+      }
     },
     {
       "id": "proj-empty-document-error",
+      "title": "Block an empty query",
       "description": "Rejects empty top-level document with neither ? nor >",
       "category": "projection",
       "specRef": "spec/01 §1",
       "mode": "strict",
       "execution": "document",
       "query": {},
-      "input": { "a": 1 },
+      "input": {
+        "a": 1
+      },
       "expected": {
         "kind": "error",
         "code": "SCHEMA_ERROR",

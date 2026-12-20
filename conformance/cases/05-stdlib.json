@@ -4,6 +4,7 @@
   "cases": [
     {
       "id": "stdlib-coalesce-skips-missing-and-null",
+      "title": "Pick the first non-empty value",
       "description": "$coalesce skips MISSING and explicit null and preserves false",
       "category": "stdlib",
       "specRef": "ADR-0004 §1; spec/03 §2",
@@ -11,18 +12,37 @@
       "execution": "document",
       "query": {
         ">": {
-          "name": { "$coalesce": ["@nick", "@first", "Unknown"] },
-          "flag": { "$coalesce": ["@missing", null, false, true] }
+          "name": {
+            "$coalesce": [
+              "@nick",
+              "@first",
+              "Unknown"
+            ]
+          },
+          "flag": {
+            "$coalesce": [
+              "@missing",
+              null,
+              false,
+              true
+            ]
+          }
         }
       },
-      "input": { "nick": null },
+      "input": {
+        "nick": null
+      },
       "expected": {
         "kind": "match",
-        "output": { "name": "Unknown", "flag": false }
+        "output": {
+          "name": "Unknown",
+          "flag": false
+        }
       }
     },
     {
       "id": "stdlib-compact-preserves-falsy",
+      "title": "Remove empty values while keeping false and 0",
       "description": "$compact removes MISSING and null only, preserving false, 0, and empty string",
       "category": "stdlib",
       "specRef": "ADR-0005 §1; spec/03 §3.3",
@@ -31,17 +51,34 @@
       "galleryFeatured": true,
       "query": {
         ">": {
-          "cleaned": { "$compact": [null, "@missing", false, 0, "", "ok"] }
+          "cleaned": {
+            "$compact": [
+              null,
+              "@missing",
+              false,
+              0,
+              "",
+              "ok"
+            ]
+          }
         }
       },
       "input": {},
       "expected": {
         "kind": "match",
-        "output": { "cleaned": [false, 0, "", "ok"] }
+        "output": {
+          "cleaned": [
+            false,
+            0,
+            "",
+            "ok"
+          ]
+        }
       }
     },
     {
       "id": "stdlib-set-immutable",
+      "title": "Update a field without changing the input",
       "description": "$set returns a new copy without mutating source object",
       "category": "stdlib",
       "specRef": "ADR-0005 §1; spec/03 §2",
@@ -49,21 +86,38 @@
       "execution": "document",
       "query": {
         ">": {
-          "updated": { "$set": { "input": "@user", "path": "profile.tier", "value": "pro" } },
+          "updated": {
+            "$set": {
+              "input": "@user",
+              "path": "profile.tier",
+              "value": "pro"
+            }
+          },
           "originalTier": "@user.profile.tier"
         }
       },
-      "input": { "user": { "profile": { "tier": "free" } } },
+      "input": {
+        "user": {
+          "profile": {
+            "tier": "free"
+          }
+        }
+      },
       "expected": {
         "kind": "match",
         "output": {
-          "updated": { "profile": { "tier": "pro" } },
+          "updated": {
+            "profile": {
+              "tier": "pro"
+            }
+          },
           "originalTier": "free"
         }
       }
     },
     {
       "id": "stdlib-merge-replaces-arrays",
+      "title": "Combine two objects and replace lists",
       "description": "$merge deeply merges objects and replaces arrays rather than merging by index",
       "category": "stdlib",
       "specRef": "spec/03 §3.4",
@@ -71,22 +125,52 @@
       "execution": "document",
       "query": {
         ">": {
-          "merged": { "$merge": ["@a", "@b"] }
+          "merged": {
+            "$merge": [
+              "@a",
+              "@b"
+            ]
+          }
         }
       },
       "input": {
-        "a": { "cfg": { "retries": 3, "debug": true }, "tags": ["x", "y"] },
-        "b": { "cfg": { "debug": false }, "tags": ["z"] }
+        "a": {
+          "cfg": {
+            "retries": 3,
+            "debug": true
+          },
+          "tags": [
+            "x",
+            "y"
+          ]
+        },
+        "b": {
+          "cfg": {
+            "debug": false
+          },
+          "tags": [
+            "z"
+          ]
+        }
       },
       "expected": {
         "kind": "match",
         "output": {
-          "merged": { "cfg": { "retries": 3, "debug": false }, "tags": ["z"] }
+          "merged": {
+            "cfg": {
+              "retries": 3,
+              "debug": false
+            },
+            "tags": [
+              "z"
+            ]
+          }
         }
       }
     },
     {
       "id": "stdlib-mask-short-string-safety",
+      "title": "Hide the middle of short text safely",
       "description": "$mask returns mask verbatim when string length <= keepStart + keepEnd",
       "category": "stdlib",
       "specRef": "spec/03 §2",
@@ -94,18 +178,35 @@
       "execution": "document",
       "query": {
         ">": {
-          "short": { "$mask": { "value": "abcd", "keepStart": 2, "keepEnd": 2, "mask": "***" } },
-          "normal": { "$mask": { "value": "abcdef", "keepStart": 2, "keepEnd": 2 } }
+          "short": {
+            "$mask": {
+              "value": "abcd",
+              "keepStart": 2,
+              "keepEnd": 2,
+              "mask": "***"
+            }
+          },
+          "normal": {
+            "$mask": {
+              "value": "abcdef",
+              "keepStart": 2,
+              "keepEnd": 2
+            }
+          }
         }
       },
       "input": {},
       "expected": {
         "kind": "match",
-        "output": { "short": "***", "normal": "ab***ef" }
+        "output": {
+          "short": "***",
+          "normal": "ab***ef"
+        }
       }
     },
     {
       "id": "stdlib-date-normalizes-utc",
+      "title": "Convert dates to UTC time",
       "description": "$date normalizes date-only and offset RFC 3339 strings to UTC",
       "category": "stdlib",
       "specRef": "spec/03 §2",
@@ -113,8 +214,12 @@
       "execution": "document",
       "query": {
         ">": {
-          "d1": { "$date": "2026-01-15" },
-          "d2": { "$date": "2026-01-15T02:00:00+02:00" }
+          "d1": {
+            "$date": "2026-01-15"
+          },
+          "d2": {
+            "$date": "2026-01-15T02:00:00+02:00"
+          }
         }
       },
       "input": {},
@@ -128,6 +233,7 @@
     },
     {
       "id": "stdlib-reduce-sum-and-empty",
+      "title": "Add up numbers in a list",
       "description": "$reduce folds items with explicit initial value and returns initial on empty array",
       "category": "stdlib",
       "specRef": "spec/03 §2",
@@ -142,7 +248,12 @@
               "as": "it",
               "acc": "sum",
               "initial": 0,
-              "value": { "$add": ["@sum", "@it.amount"] }
+              "value": {
+                "$add": [
+                  "@sum",
+                  "@it.amount"
+                ]
+              }
             }
           },
           "emptyTotal": {
@@ -151,22 +262,38 @@
               "as": "it",
               "acc": "sum",
               "initial": 0,
-              "value": { "$add": ["@sum", "@it.amount"] }
+              "value": {
+                "$add": [
+                  "@sum",
+                  "@it.amount"
+                ]
+              }
             }
           }
         }
       },
       "input": {
-        "orders": [{ "amount": 200 }, { "amount": 350 }],
+        "orders": [
+          {
+            "amount": 200
+          },
+          {
+            "amount": 350
+          }
+        ],
         "empty": []
       },
       "expected": {
         "kind": "match",
-        "output": { "total": 550, "emptyTotal": 0 }
+        "output": {
+          "total": 550,
+          "emptyTotal": 0
+        }
       }
     },
     {
       "id": "stdlib-mean-empty-missing",
+      "title": "Skip empty lists when finding an average",
       "description": "$mean returns MISSING on empty array instead of NaN",
       "category": "stdlib",
       "specRef": "spec/03 §3.2",
@@ -174,24 +301,40 @@
       "execution": "document",
       "query": {
         ">": {
-          "avg": { "$mean": [10, 20] },
-          "emptyAvg": { "$mean": [] }
+          "avg": {
+            "$mean": [
+              10,
+              20
+            ]
+          },
+          "emptyAvg": {
+            "$mean": []
+          }
         }
       },
       "input": {},
       "expected": {
         "kind": "match",
-        "output": { "avg": 15 }
+        "output": {
+          "avg": 15
+        }
       }
     },
     {
       "id": "stdlib-number-rejects-nan-string",
+      "title": "Reject \"NaN\" when converting to a number",
       "description": "$number rejects NaN strings with TYPE_ERROR in strict mode",
       "category": "stdlib",
       "specRef": "spec/03 §2",
       "mode": "strict",
       "execution": "document",
-      "query": { ">": { "n": { "$number": "NaN" } } },
+      "query": {
+        ">": {
+          "n": {
+            "$number": "NaN"
+          }
+        }
+      },
       "input": {},
       "expected": {
         "kind": "error",
@@ -201,6 +344,7 @@
     },
     {
       "id": "stdlib-uniq-deep-equal",
+      "title": "Remove duplicate objects from a list",
       "description": "$uniq deduplicates objects using deep structural equality",
       "category": "stdlib",
       "specRef": "spec/03 §3.3",
@@ -208,17 +352,42 @@
       "execution": "document",
       "query": {
         ">": {
-          "unique": { "$uniq": [{ "a": 1, "b": 2 }, { "b": 2, "a": 1 }, { "a": 2 }] }
+          "unique": {
+            "$uniq": [
+              {
+                "a": 1,
+                "b": 2
+              },
+              {
+                "b": 2,
+                "a": 1
+              },
+              {
+                "a": 2
+              }
+            ]
+          }
         }
       },
       "input": {},
       "expected": {
         "kind": "match",
-        "output": { "unique": [{ "a": 1, "b": 2 }, { "a": 2 }] }
+        "output": {
+          "unique": [
+            {
+              "a": 1,
+              "b": 2
+            },
+            {
+              "a": 2
+            }
+          ]
+        }
       }
     },
     {
       "id": "stdlib-arithmetic-ops",
+      "title": "Run math operations on numbers",
       "description": "Evaluates $subtract, $multiply, $divide, $modulo, $abs, and $round",
       "category": "stdlib",
       "specRef": "ADR-0008 §1; spec/03 §3.2",
@@ -226,28 +395,73 @@
       "execution": "document",
       "query": {
         ">": {
-          "sub": { "$subtract": [10, 3] },
-          "mul": { "$multiply": [2, 3, 4] },
-          "div": { "$divide": [10, 4] },
-          "mod": { "$modulo": [10, 3] },
-          "abs": { "$abs": -7 },
-          "rnd": { "$round": { "value": 3.145, "precision": 2 } }
+          "sub": {
+            "$subtract": [
+              10,
+              3
+            ]
+          },
+          "mul": {
+            "$multiply": [
+              2,
+              3,
+              4
+            ]
+          },
+          "div": {
+            "$divide": [
+              10,
+              4
+            ]
+          },
+          "mod": {
+            "$modulo": [
+              10,
+              3
+            ]
+          },
+          "abs": {
+            "$abs": -7
+          },
+          "rnd": {
+            "$round": {
+              "value": 3.145,
+              "precision": 2
+            }
+          }
         }
       },
       "input": {},
       "expected": {
         "kind": "match",
-        "output": { "sub": 7, "mul": 24, "div": 2.5, "mod": 1, "abs": 7, "rnd": 3.15 }
+        "output": {
+          "sub": 7,
+          "mul": 24,
+          "div": 2.5,
+          "mod": 1,
+          "abs": 7,
+          "rnd": 3.15
+        }
       }
     },
     {
       "id": "stdlib-divide-by-zero-strict",
+      "title": "Block dividing by zero in Strict mode",
       "description": "$divide by 0 raises DIVISION_BY_ZERO in strict mode",
       "category": "stdlib",
       "specRef": "ADR-0008 §1; spec/02 §10; spec/03 §3.2",
       "mode": "strict",
       "execution": "document",
-      "query": { ">": { "bad": { "$divide": [10, 0] } } },
+      "query": {
+        ">": {
+          "bad": {
+            "$divide": [
+              10,
+              0
+            ]
+          }
+        }
+      },
       "input": {},
       "expected": {
         "kind": "error",
@@ -257,16 +471,29 @@
     },
     {
       "id": "stdlib-divide-by-zero-lenient",
+      "title": "Skip dividing by zero in Lenient mode",
       "description": "$divide by 0 returns MISSING (omitted) in lenient mode",
       "category": "stdlib",
       "specRef": "ADR-0008 §1; spec/02 §11; spec/03 §3.2",
       "mode": "lenient",
       "execution": "document",
-      "query": { ">": { "ok": 1, "bad": { "$divide": [10, 0] } } },
+      "query": {
+        ">": {
+          "ok": 1,
+          "bad": {
+            "$divide": [
+              10,
+              0
+            ]
+          }
+        }
+      },
       "input": {},
       "expected": {
         "kind": "match",
-        "output": { "ok": 1 }
+        "output": {
+          "ok": 1
+        }
       }
     }
   ]

@@ -7,6 +7,7 @@ import {
   explainError,
   filterGallery,
   formatBytes,
+  formatCategoryLabel,
   type GalleryCase,
   MAX_SHARE_HASH_LENGTH,
   suggestQuickFixes,
@@ -93,6 +94,7 @@ describe("playground helpers", () => {
     const sample: GalleryCase[] = [
       {
         id: "one",
+        title: "Copy one field",
         description: "Match example",
         category: "projection",
         specRef: "ADR-0002",
@@ -105,6 +107,7 @@ describe("playground helpers", () => {
       },
       {
         id: "two",
+        title: "Require $ prefix",
         description: "Error example",
         category: "query-operators",
         specRef: "ADR-0003",
@@ -119,6 +122,11 @@ describe("playground helpers", () => {
     expect(filterGallery(sample, "errors")).toHaveLength(1);
     expect(filterGallery(sample, "projection")).toHaveLength(1);
     expect(filterGallery(sample, "all", "match")).toHaveLength(1);
+    expect(filterGallery(sample, "all", "copy one")).toHaveLength(1);
+    expect(filterGallery(sample, "all", "copy & rename")).toHaveLength(1);
+    expect(formatCategoryLabel("stats-pack")).toBe("Stats");
+    expect(formatCategoryLabel("missing-types-errors")).toBe("Missing & Types");
+    expect(formatCategoryLabel("unknown-cat")).toBe("unknown-cat");
 
     const exported = JSON.parse(
       buildConformanceCase(

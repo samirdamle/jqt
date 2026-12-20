@@ -4,6 +4,7 @@
   "cases": [
     {
       "id": "ext-namespaced-call-succeeds",
+      "title": "Call a custom $ext function",
       "description": "Invokes registered namespaced host extension $ext.billing.taxRate",
       "category": "extensions-budgets",
       "specRef": "ADR-0005 §2; spec/03 §6",
@@ -13,26 +14,38 @@
         {
           "name": "$ext.billing.taxRate",
           "version": "1.0.0",
-          "inputSchema": { "type": "string" },
+          "inputSchema": {
+            "type": "string"
+          },
           "outputType": "number",
           "pure": true,
           "deterministic": true,
-          "mockBehavior": { "kind": "return", "value": 0.08 }
+          "mockBehavior": {
+            "kind": "return",
+            "value": 0.08
+          }
         }
       ],
       "query": {
         ">": {
-          "rate": { "$ext.billing.taxRate": "@state" }
+          "rate": {
+            "$ext.billing.taxRate": "@state"
+          }
         }
       },
-      "input": { "state": "CA" },
+      "input": {
+        "state": "CA"
+      },
       "expected": {
         "kind": "match",
-        "output": { "rate": 0.08 }
+        "output": {
+          "rate": 0.08
+        }
       }
     },
     {
       "id": "ext-unregistered-error",
+      "title": "Reject an unknown custom function",
       "description": "Rejects unregistered extension function with UNKNOWN_FUNCTION",
       "category": "extensions-budgets",
       "specRef": "ADR-0005 §2; spec/02 §10",
@@ -40,10 +53,14 @@
       "execution": "document",
       "query": {
         ">": {
-          "rate": { "$ext.billing.missing": "@state" }
+          "rate": {
+            "$ext.billing.missing": "@state"
+          }
         }
       },
-      "input": { "state": "CA" },
+      "input": {
+        "state": "CA"
+      },
       "expected": {
         "kind": "error",
         "code": "UNKNOWN_FUNCTION",
@@ -52,6 +69,7 @@
     },
     {
       "id": "ext-handler-throw-lenient-still-fails",
+      "title": "Report errors from a custom function",
       "description": "Unhandled host extension exception always raises EXTENSION_ERROR even in lenient mode",
       "category": "extensions-budgets",
       "specRef": "spec/02 §10; spec/03 §6",
@@ -61,17 +79,26 @@
         {
           "name": "$ext.billing.fail",
           "version": "1.0.0",
-          "inputSchema": { "type": "string" },
+          "inputSchema": {
+            "type": "string"
+          },
           "outputType": "number",
-          "mockBehavior": { "kind": "throw", "message": "upstream failure" }
+          "mockBehavior": {
+            "kind": "throw",
+            "message": "upstream failure"
+          }
         }
       ],
       "query": {
         ">": {
-          "rate": { "$ext.billing.fail": "@state" }
+          "rate": {
+            "$ext.billing.fail": "@state"
+          }
         }
       },
-      "input": { "state": "CA" },
+      "input": {
+        "state": "CA"
+      },
       "expected": {
         "kind": "error",
         "code": "EXTENSION_ERROR",
@@ -80,6 +107,7 @@
     },
     {
       "id": "ext-invalid-return-nan-error",
+      "title": "Block NaN returned by a custom function",
       "description": "Non-JSON extension return value (NaN) raises EXTENSION_ERROR",
       "category": "extensions-budgets",
       "specRef": "spec/03 §6",
@@ -89,14 +117,21 @@
         {
           "name": "$ext.math.bad",
           "version": "1.0.0",
-          "inputSchema": { "type": "number" },
+          "inputSchema": {
+            "type": "number"
+          },
           "outputType": "number",
-          "mockBehavior": { "kind": "invalidReturn", "valueType": "NaN" }
+          "mockBehavior": {
+            "kind": "invalidReturn",
+            "valueType": "NaN"
+          }
         }
       ],
       "query": {
         ">": {
-          "val": { "$ext.math.bad": 1 }
+          "val": {
+            "$ext.math.bad": 1
+          }
         }
       },
       "input": {},
@@ -108,24 +143,40 @@
     },
     {
       "id": "budget-max-steps-exceeded",
+      "title": "Stop queries that use too many steps",
       "description": "Exceeding maxSteps budget raises BUDGET_EXCEEDED even in lenient mode",
       "category": "extensions-budgets",
       "specRef": "ADR-0005 §2; spec/02 §10; spec/03 §6",
       "mode": "lenient",
       "execution": "document",
-      "budgets": { "maxSteps": 3 },
+      "budgets": {
+        "maxSteps": 3
+      },
       "query": {
         ">": {
           "mapped": {
             "$map": {
               "input": "@items",
               "as": "item",
-              "value": { "$add": ["@item", 1] }
+              "value": {
+                "$add": [
+                  "@item",
+                  1
+                ]
+              }
             }
           }
         }
       },
-      "input": { "items": [1, 2, 3, 4, 5] },
+      "input": {
+        "items": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
       "expected": {
         "kind": "error",
         "code": "BUDGET_EXCEEDED",
@@ -134,12 +185,15 @@
     },
     {
       "id": "budget-max-output-bytes-exceeded",
+      "title": "Stop outputs that get too large",
       "description": "Exceeding maxOutputBytes raises BUDGET_EXCEEDED",
       "category": "extensions-budgets",
       "specRef": "spec/03 §6",
       "mode": "strict",
       "execution": "document",
-      "budgets": { "maxOutputBytes": 10 },
+      "budgets": {
+        "maxOutputBytes": 10
+      },
       "query": {
         ">": {
           "payload": "this output definitely exceeds ten bytes"
