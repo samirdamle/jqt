@@ -216,6 +216,58 @@
         "kind": "match",
         "output": { "unique": [{ "a": 1, "b": 2 }, { "a": 2 }] }
       }
+    },
+    {
+      "id": "stdlib-arithmetic-ops",
+      "description": "Evaluates $subtract, $multiply, $divide, $modulo, $abs, and $round",
+      "category": "stdlib",
+      "specRef": "ADR-0008 §1; spec/03 §3.2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "sub": { "$subtract": [10, 3] },
+          "mul": { "$multiply": [2, 3, 4] },
+          "div": { "$divide": [10, 4] },
+          "mod": { "$modulo": [10, 3] },
+          "abs": { "$abs": -7 },
+          "rnd": { "$round": { "value": 3.145, "precision": 2 } }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": { "sub": 7, "mul": 24, "div": 2.5, "mod": 1, "abs": 7, "rnd": 3.15 }
+      }
+    },
+    {
+      "id": "stdlib-divide-by-zero-strict",
+      "description": "$divide by 0 raises DIVISION_BY_ZERO in strict mode",
+      "category": "stdlib",
+      "specRef": "ADR-0008 §1; spec/02 §10; spec/03 §3.2",
+      "mode": "strict",
+      "execution": "document",
+      "query": { ">": { "bad": { "$divide": [10, 0] } } },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "DIVISION_BY_ZERO",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "stdlib-divide-by-zero-lenient",
+      "description": "$divide by 0 returns MISSING (omitted) in lenient mode",
+      "category": "stdlib",
+      "specRef": "ADR-0008 §1; spec/02 §11; spec/03 §3.2",
+      "mode": "lenient",
+      "execution": "document",
+      "query": { ">": { "ok": 1, "bad": { "$divide": [10, 0] } } },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": { "ok": 1 }
+      }
     }
   ]
 }

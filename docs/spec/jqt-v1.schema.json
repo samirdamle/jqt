@@ -5,6 +5,7 @@
   "description": "Structural JSON Schema (Draft 2020-12) for JQT v1 query and transformation documents. Static rules requiring cross-field analysis (no shadowing, no intra-'=' collisions, valid JSON string escapes inside bracket keys) are enforced by the validator per docs/spec/01-grammar-and-paths.md.",
   "type": "object",
   "properties": {
+    "$version": { "const": "1.0" },
     "?": { "$ref": "#/$defs/TopLevelQuery" },
     ">": { "$ref": "#/$defs/Adaptation" }
   },
@@ -150,20 +151,53 @@
         }
       ]
     },
+    "QuantifierObj": {
+      "type": "object",
+      "required": ["as", "where"],
+      "properties": {
+        "as": { "$ref": "#/$defs/Identifier" },
+        "where": { "$ref": "#/$defs/ExprQuery" }
+      },
+      "additionalProperties": false
+    },
     "ComparisonObj": {
       "type": "object",
       "minProperties": 1,
       "properties": {
         "=": true,
         "!=": true,
-        "~": { "type": "string" },
+        "~": {
+          "oneOf": [
+            { "type": "string" },
+            {
+              "type": "object",
+              "required": ["$literal"],
+              "properties": { "$literal": { "type": "string" } },
+              "additionalProperties": false
+            }
+          ]
+        },
         "$gt": true,
         "$gte": true,
         "$lt": true,
         "$lte": true,
-        "$in": { "type": "array" },
+        "$in": {
+          "oneOf": [
+            { "type": "array" },
+            { "$ref": "#/$defs/ReferenceString" },
+            {
+              "type": "object",
+              "required": ["$literal"],
+              "properties": { "$literal": { "type": "array" } },
+              "additionalProperties": false
+            }
+          ]
+        },
         "$exists": { "type": "boolean" },
-        "$contains": true
+        "$contains": true,
+        "$some": { "$ref": "#/$defs/QuantifierObj" },
+        "$every": { "$ref": "#/$defs/QuantifierObj" },
+        "$none": { "$ref": "#/$defs/QuantifierObj" }
       },
       "additionalProperties": false
     },

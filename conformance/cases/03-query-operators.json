@@ -201,6 +201,88 @@
         "code": "INVALID_OPERATOR",
         "phase": "validate"
       }
+    },
+    {
+      "id": "query-field-to-field-rhs",
+      "description": "Compares one field against another using an @ reference on comparison RHS",
+      "category": "query-operators",
+      "specRef": "ADR-0008 §2; spec/02 §8",
+      "mode": "strict",
+      "execution": "batch",
+      "galleryFeatured": true,
+      "query": {
+        "$version": "1.0",
+        "?": { "price": { "$gt": "@cost" } },
+        ">": { "=": ["id"] }
+      },
+      "input": [
+        { "id": "profit", "price": 120, "cost": 80 },
+        { "id": "loss", "price": 60, "cost": 80 }
+      ],
+      "expected": {
+        "kind": "match",
+        "output": [{ "id": "profit" }]
+      }
+    },
+    {
+      "id": "query-literal-at-string-rhs",
+      "description": "Matches a literal string starting with @ in ? via $literal",
+      "category": "query-operators",
+      "specRef": "ADR-0008 §2; spec/01 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": { "handle": { "=": { "$literal": "@ada" } } },
+        ">": { "=": ["handle"] }
+      },
+      "input": { "handle": "@ada" },
+      "expected": {
+        "kind": "match",
+        "output": { "handle": "@ada" }
+      }
+    },
+    {
+      "id": "query-array-quantifiers",
+      "description": "Evaluates $some, $every, and $none array quantifiers with empty-array semantics",
+      "category": "query-operators",
+      "specRef": "ADR-0008 §3; spec/02 §8",
+      "mode": "strict",
+      "execution": "batch",
+      "galleryFeatured": true,
+      "query": {
+        "?": {
+          "&": [
+            { "items": { "$some": { "as": "it", "where": { "@it.price": { "$gt": 100 } } } } },
+            { "items": { "$every": { "as": "it", "where": { "@it.inStock": { "=": true } } } } },
+            { "flags": { "$none": { "as": "f", "where": { "@f": { "=": "fraud" } } } } }
+          ]
+        },
+        ">": { "=": ["id"] }
+      },
+      "input": [
+        { "id": "ok", "items": [{ "price": 150, "inStock": true }], "flags": [] },
+        { "id": "oos", "items": [{ "price": 150, "inStock": false }], "flags": [] },
+        { "id": "fraud", "items": [{ "price": 150, "inStock": true }], "flags": ["fraud"] }
+      ],
+      "expected": {
+        "kind": "match",
+        "output": [{ "id": "ok" }]
+      }
+    },
+    {
+      "id": "query-unsupported-version-error",
+      "description": "Rejects unsupported top-level $version with SCHEMA_ERROR",
+      "category": "query-operators",
+      "specRef": "ADR-0008 §5; spec/01 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": { "$version": "2.0", ">": {} },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate"
+      }
     }
   ]
 }

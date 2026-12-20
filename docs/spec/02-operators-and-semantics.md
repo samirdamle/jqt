@@ -141,7 +141,24 @@ Note: `""` is contained in every string (`"abc" $contains ""` is `true`).
 
 ---
 
-## 8. Boolean Composition (`&`, `|`, `!`)
+## 8. Array Quantifiers (`$some`, `$every`, `$none`)
+
+Each quantifier takes `{"as": <Identifier>, "where": <ExprQuery>}` inside a `ComparisonObj` ([ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md)).
+
+| LHS | `$some` | `$every` | `$none` |
+|---|---|---|---|
+| `MISSING` | `false` | `false` | `false` |
+| `[]` (empty array) | `false` | `true` (vacuous) | `true` |
+| non-empty array | `true` on first matching element (short-circuit) | `false` on first non-matching element (short-circuit) | `false` on first matching element (short-circuit) |
+| non-array (`strict`) | `TYPE_ERROR` (`eval`) | `TYPE_ERROR` (`eval`) | `TYPE_ERROR` (`eval`) |
+| non-array (`lenient`) | `false` | `false` | `false` |
+
+### Field-to-field RHS comparisons
+Inside `?` and embedded predicates, comparison RHS values starting with `@` resolve against the active scope (or `@@` root). Wrap literal strings starting with `@` in `{"$literal": "@..."}`. If a field-to-field RHS resolves to `MISSING`, comparisons behave identically to a `MISSING` operand (`false`, never error).
+
+---
+
+## 9. Boolean Composition (`&`, `|`, `!`)
 
 1. **`&` (AND):** Evaluates operands **left to right** and **short-circuits** on the first `false`. Returns `true` only if every operand evaluates to `true`.
 2. **`|` (OR):** Evaluates operands **left to right** and **short-circuits** on the first `true`. Returns `false` only if every operand evaluates to `false`.
@@ -153,7 +170,7 @@ Short-circuit guarantee example (safe in `strict` mode even when `age` is a stri
 
 ---
 
-## 9. Adaptation & Expression Semantics Summary
+## 10. Adaptation & Expression Semantics Summary
 
 1. **Missing field in object output:** If an explicit output expression in `>` or `ObjectExpr` evaluates to `MISSING`, that key is omitted from the output object (ADR-0004).
 2. **Missing value inside arrays:** Inside literal `ArrayExpr` (`[a, b]`), an element evaluating to `MISSING` is omitted (consistent with RFC 9535 nodelist behavior).
@@ -163,7 +180,7 @@ Short-circuit guarantee example (safe in `strict` mode even when `age` is a stri
 
 ---
 
-## 10. Canonical Error Registry
+## 11. Canonical Error Registry
 
 Every error is a JSON-serializable object:
 
@@ -207,7 +224,24 @@ Every error is a JSON-serializable object:
 
 ---
 
-## 11. `strict` vs. `lenient` Summary
+## 12. `strict` vs. `lenient` Summary
 
-- **`strict` (default):** Fail fast with structured errors on type defects, invalid dynamic regexes, division by zero, and missing operands passed to strict functions. Sparse `MISSING` and explicit `null` follow their documented non-error rules in §2–§7.
+- **`strict` (default):** Fail fast with structured errors on type defects, invalid dynamic regexes, division by zero, and missing operands passed to strict functions. Sparse `MISSING` and explicit `null` follow their documented non-error rules in §2–§8.
 - **`lenient` (explicit opt-in):** Never coerces types and never bypasses static validation, `FORBIDDEN_KEY`, `BUDGET_EXCEEDED`, or `EXTENSION_ERROR`. Returns `false` for runtime predicate errors and `MISSING` for runtime expression errors.
+
+---
+
+## 13. Formal `maxSteps` Cost Model and Compile Contract
+
+Per [ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md), media type is **`application/jqt+json`**.
+
+1. **Deterministic `maxSteps` accounting:** Increment the step counter by `1` for each:
+   - AST node evaluation (query operator, comparison, expression, literal, object field).
+   - Path segment hop (dot, index, wildcard step).
+   - Loop iteration (`$map`, `$filter`, `$reduce`, `$some`, `$every`, `$none`, `$groupBy`, `$keyBy`, `$countBy`, `$uniqBy`, `$sortBy`, `$orderBy`, `$find`).
+   - Regex match attempt (`~`).
+2. **Compile-once API contract:**
+   - `compile(query, options?) -> CompiledQuery` runs `parse` + `validate` + path parsing + RE2 regex compilation once and returns an immutable plan.
+   - `evaluate(compiled, doc)` runs single-document execution against the frozen plan.
+   - `evaluateMany(compiled, docs)` runs batch array execution.
+   - Streaming adapters expose `AsyncIterable<JsonValue>` and Web Standard `TransformStream` over the same pure kernel.
