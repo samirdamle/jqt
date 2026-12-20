@@ -33,6 +33,16 @@ describe("$stats.* domain pack edge cases", () => {
       expect(out.var).toBeCloseTo(1, 10);
       expect(out.sd).toBeCloseTo(1, 10);
     }
+    // Regression caught by fast-check: subnormal underflow in sqrt(m2X * m2Y)
+    const tiny = compile(
+      { ">": { r: { "$stats.correlation": { x: [1.77e-81, 0], y: [1.77e-81, 0] } } } },
+      { packs: ["stats"] },
+    );
+    const tinyRes = evaluate(tiny, {});
+    expect(tinyRes.kind).toBe("match");
+    if (tinyRes.kind === "match") {
+      expect((tinyRes.output as { r: number }).r).toBeCloseTo(1, 12);
+    }
   });
 
   it("handles single-element describe, population covariance, empty modes, and lenient mode", () => {

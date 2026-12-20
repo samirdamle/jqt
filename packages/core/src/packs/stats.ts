@@ -346,10 +346,38 @@ export function callStatsFunction(
         );
       }
       if (xs.length < 2) return MISSING;
-      const { cXY, m2X, m2Y } = computeCoMoments(xs, ys);
-      const denom = Math.sqrt(m2X * m2Y);
+      const meanX = neumaierSum(xs) / xs.length;
+      const meanY = neumaierSum(ys) / ys.length;
+      let maxAbsX = 0;
+      let maxAbsY = 0;
+      for (let i = 0; i < xs.length; i++) {
+        const ax = Math.abs((xs[i] as number) - meanX);
+        const ay = Math.abs((ys[i] as number) - meanY);
+        if (ax > maxAbsX) maxAbsX = ax;
+        if (ay > maxAbsY) maxAbsY = ay;
+      }
+      if (
+        maxAbsX === 0 ||
+        maxAbsY === 0 ||
+        !Number.isFinite(maxAbsX) ||
+        !Number.isFinite(maxAbsY)
+      ) {
+        return MISSING;
+      }
+      // Normalize deviations to avoid IEEE-754 subnormal underflow and overflow.
+      let dot = 0;
+      let normX = 0;
+      let normY = 0;
+      for (let i = 0; i < xs.length; i++) {
+        const dx = ((xs[i] as number) - meanX) / maxAbsX;
+        const dy = ((ys[i] as number) - meanY) / maxAbsY;
+        dot += dx * dy;
+        normX += dx * dx;
+        normY += dy * dy;
+      }
+      const denom = Math.sqrt(normX * normY);
       if (denom === 0 || !Number.isFinite(denom)) return MISSING;
-      const r = Math.max(-1, Math.min(1, cXY / denom));
+      const r = Math.max(-1, Math.min(1, dot / denom));
       return ensureFinite(r, name, mode, errPath);
     }
 
