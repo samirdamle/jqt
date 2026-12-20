@@ -1,4 +1,5 @@
 export { compile } from "./compiler.js";
+export { fromJsonSchema, validateAgainstSchema } from "./contracts.js";
 export { type ErrorCode, type ErrorPhase, JqtError, type StructuredError } from "./errors.js";
 export {
   createJqtTransformStream,
@@ -27,6 +28,9 @@ export {
 export type {
   ClauseTrace,
   CompiledQuery,
+  ContractSchema,
+  Diagnostic,
+  DiagnosticCode,
   EvalOptions,
   EvalResult,
   EvalTelemetry,

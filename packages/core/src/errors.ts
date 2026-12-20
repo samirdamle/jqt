@@ -13,7 +13,8 @@ export type ErrorCode =
   | "DIVISION_BY_ZERO"
   | "TYPE_ERROR"
   | "BUDGET_EXCEEDED"
-  | "EXTENSION_ERROR";
+  | "EXTENSION_ERROR"
+  | "CONTRACT_ERROR";
 
 export type ErrorPhase = "parse" | "validate" | "eval";
 

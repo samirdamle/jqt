@@ -1,3 +1,4 @@
+import { resolveContracts } from "./contracts.js";
 import { jqtError } from "./errors.js";
 import { STATS_FUNCTION_NAMES } from "./packs/stats.js";
 import { destinationKeyPath, parsePath } from "./path.js";
@@ -653,7 +654,7 @@ export function compile(query: unknown, options: JqtOptions = {}): CompiledQuery
     ? compileAdaptation(query[">"], extensions, packs, "$.>")
     : undefined;
 
-  return Object.freeze({
+  const draft: CompiledQuery = {
     version: "1.0",
     mode,
     budgets,
@@ -661,5 +662,19 @@ export function compile(query: unknown, options: JqtOptions = {}): CompiledQuery
     query: compiledQuery,
     adaptation: compiledAdaptation,
     extensions,
+    diagnostics: [],
+    validateInput: false,
+    validateOutput: false,
+  };
+
+  const contracts = resolveContracts(draft, options);
+
+  return Object.freeze({
+    ...draft,
+    diagnostics: contracts.diagnostics,
+    ...(contracts.inputSchema !== undefined ? { inputSchema: contracts.inputSchema } : {}),
+    ...(contracts.outputSchema !== undefined ? { outputSchema: contracts.outputSchema } : {}),
+    validateInput: contracts.validateInput,
+    validateOutput: contracts.validateOutput,
   });
 }
