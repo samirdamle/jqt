@@ -4,6 +4,8 @@ import {
   type EvalTelemetry,
   evaluate,
   evaluateMany,
+  inferOutput,
+  inferOutputSchema,
   JqtError,
   type Mode,
   type ProvenanceKind,
@@ -26,12 +28,16 @@ export type WorkerResponse =
       readonly telemetry: EvalTelemetry;
       readonly trace: readonly ClauseTrace[];
       readonly provenance: Readonly<Record<string, ProvenanceKind>>;
+      readonly inferredShape?: unknown;
+      readonly inferredSchema?: unknown;
     }
   | {
       readonly id: number;
       readonly kind: "noMatch";
       readonly telemetry: EvalTelemetry;
       readonly trace: readonly ClauseTrace[];
+      readonly inferredShape?: unknown;
+      readonly inferredSchema?: unknown;
     }
   | {
       readonly id: number;
@@ -53,6 +59,8 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   try {
     const parsedQuery = parseJson(queryText, "$query");
     const compiled = compile(parsedQuery, { mode, packs: ["stats"] });
+    const inferredShape = inferOutput(compiled);
+    const inferredSchema = inferOutputSchema(compiled);
     const parsedInput = parseJson(inputText, "$input");
 
     if (execution === "batch") {
@@ -75,6 +83,8 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
         telemetry: { steps: outputs.length, elapsedMs, outputBytes },
         trace: [],
         provenance: {},
+        inferredShape,
+        inferredSchema,
       };
       self.postMessage(response);
       return;
@@ -87,6 +97,8 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
         kind: "noMatch",
         telemetry: res.telemetry,
         trace: res.trace ?? [],
+        inferredShape,
+        inferredSchema,
       };
       self.postMessage(response);
       return;
@@ -98,6 +110,8 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       telemetry: res.telemetry,
       trace: res.trace ?? [],
       provenance: res.provenance ?? {},
+      inferredShape,
+      inferredSchema,
     };
     self.postMessage(response);
   } catch (err) {

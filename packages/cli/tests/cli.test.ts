@@ -106,4 +106,140 @@ describe("@jqt/cli", () => {
       expect(parsed.phase).toBeTruthy();
     }
   });
+
+  it("supports --in-schema, --out-schema, --validate-only diagnostics, and CONTRACT_ERROR", async () => {
+    const okFiles = {
+      "q.json": JSON.stringify({
+        "?": { price: { $gt: "@cost" } },
+        ">": {
+          "=": ["name"],
+          margin: { $subtract: ["@price", "@cost"] },
+        },
+      }),
+      "in.json": JSON.stringify({ name: "string", price: "number", cost: "number" }),
+      "out.json": JSON.stringify({ name: "string", margin: "number" }),
+    };
+    const ok = makeIo(okFiles);
+    expect(
+      await runCli(
+        ["-f", "q.json", "--in-schema", "in.json", "--out-schema", "out.json", "--validate-only"],
+        ok.io,
+      ),
+    ).toBe(0);
+    expect(JSON.parse(ok.out[0] as string)).toEqual({ valid: true, version: "1.0" });
+
+    // Unknown $in path produces diagnostics on --validate-only and stderr on normal eval
+    const warnFiles = {
+      "q.json": JSON.stringify({ ">": { name: "@nmae" } }),
+      "in.json": JSON.stringify({ name: "string" }),
+      "doc.json": JSON.stringify({ name: "Ada" }),
+    };
+    const warnVal = makeIo(warnFiles);
+    expect(
+      await runCli(["-f", "q.json", "--in-schema", "in.json", "--validate-only"], warnVal.io),
+    ).toBe(0);
+    const parsedVal = JSON.parse(warnVal.out[0] as string) as {
+      valid: boolean;
+      diagnostics: { code: string }[];
+    };
+    expect(parsedVal.valid).toBe(true);
+    expect(parsedVal.diagnostics[0]?.code).toBe("UNKNOWN_INPUT_PATH");
+
+    const warnRun = makeIo(warnFiles);
+    expect(
+      await runCli(["-f", "q.json", "--in-schema", "in.json", "-i", "doc.json"], warnRun.io),
+    ).toBe(0);
+    expect(JSON.parse(warnRun.out[0] as string)).toEqual({});
+    expect((JSON.parse(warnRun.err[0] as string) as { code: string }).code).toBe(
+      "UNKNOWN_INPUT_PATH",
+    );
+
+    // Output contract mismatch returns exit code 2 with CONTRACT_ERROR
+    const mismatch = makeIo({
+      "q.json": JSON.stringify({ ">": { price: "@name" } }),
+      "in.json": JSON.stringify({ name: "string" }),
+      "out.json": JSON.stringify({ price: "number" }),
+    });
+    expect(
+      await runCli(
+        ["-f", "q.json", "--in-schema", "in.json", "--out-schema", "out.json", "--validate-only"],
+        mismatch.io,
+      ),
+    ).toBe(2);
+    expect((JSON.parse(mismatch.err[0] as string) as { code: string }).code).toBe("CONTRACT_ERROR");
+  });
+
+  it("supports --emit-shape and --emit-schema without reading input", async () => {
+    const files = {
+      "q.json": JSON.stringify({
+        ">": {
+          "=": ["name"],
+          margin: { $subtract: ["@price", "@cost"] },
+        },
+      }),
+      "in.json": JSON.stringify({ name: "string", price: "number", cost: "number" }),
+    };
+
+    const shapeOut = makeIo(files);
+    expect(
+      await runCli(["-f", "q.json", "--in-schema", "in.json", "--emit-shape"], shapeOut.io),
+    ).toBe(0);
+    expect(JSON.parse(shapeOut.out[0] as string)).toEqual({
+      name: "string",
+      margin: "number",
+    });
+
+    const schemaOut = makeIo(files);
+    expect(
+      await runCli(
+        ["-f", "q.json", "--in-schema", "in.json", "--emit-schema", "--pretty"],
+        schemaOut.io,
+      ),
+    ).toBe(0);
+    const schema = JSON.parse(schemaOut.out[0] as string) as { $schema: string; type: string };
+    expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
+    expect(schema.type).toBe("object");
+
+    // Mutually exclusive flags fail with PARSE_ERROR
+    const both = makeIo(files);
+    expect(await runCli(["-f", "q.json", "--emit-shape", "--emit-schema"], both.io)).toBe(2);
+    expect((JSON.parse(both.err[0] as string) as { code: string }).code).toBe("PARSE_ERROR");
+  });
+
+  it("supports --validate-input, --validate-output, and rejects bad schema JSON", async () => {
+    const files = {
+      "q.json": JSON.stringify({ ">": { price: "@price" } }),
+      "in.json": JSON.stringify({ price: "number" }),
+      "out.json": JSON.stringify({ price: "number" }),
+      "badDoc.json": JSON.stringify({ price: "free" }),
+      "badSchema.json": "{not valid",
+    };
+
+    const badIn = makeIo(files);
+    expect(
+      await runCli(
+        ["-f", "q.json", "--in-schema", "in.json", "--validate-input", "-i", "badDoc.json"],
+        badIn.io,
+      ),
+    ).toBe(2);
+    expect((JSON.parse(badIn.err[0] as string) as { code: string }).code).toBe("CONTRACT_ERROR");
+
+    const badOut = makeIo(files);
+    expect(
+      await runCli(
+        ["-f", "q.json", "--out-schema", "out.json", "--validate-output", "-i", "badDoc.json"],
+        badOut.io,
+      ),
+    ).toBe(2);
+    expect((JSON.parse(badOut.err[0] as string) as { code: string }).code).toBe("CONTRACT_ERROR");
+
+    const badSchema = makeIo(files);
+    expect(
+      await runCli(
+        ["-f", "q.json", "--in-schema", "badSchema.json", "--validate-only"],
+        badSchema.io,
+      ),
+    ).toBe(2);
+    expect((JSON.parse(badSchema.err[0] as string) as { code: string }).code).toBe("PARSE_ERROR");
+  });
 });
