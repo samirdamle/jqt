@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JQT — JSON Query Transformer</title>
+    <meta
+      name="description"
+      content="JQT (pronounced Jacket) is a declarative, JSON-native query and transformation language. Try live queries 100% locally in your browser."
+    />
+    <link rel="icon" type="image/png" href="./jqt-logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      try {
+        const saved = localStorage.getItem("jqt-theme");
+        if (saved === "dark" || saved === "light") {
+          document.documentElement.dataset.theme = saved;
+        }
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <a class="brand" href="#top" aria-label="JQT Home">
+          <img class="brand-logo" src="./jqt-logo.png" alt="JQT logo" width="32" height="32" />
+          <span class="brand-name">JQT</span>
+        </a>
+        <nav class="nav" aria-label="Primary">
+          <a href="#playground">Playground</a>
+          <a href="#examples">Examples</a>
+          <a href="#compare">Compare</a>
+          <a href="#stdlib">Stdlib</a>
+        </nav>
+        <div class="topbar-actions">
+          <button
+            id="theme-toggle"
+            class="icon-btn"
+            type="button"
+            aria-label="Toggle light or dark theme"
+            title="Toggle theme"
+          >
+            <span id="theme-label">Dark</span>
+          </button>
+          <a
+            class="btn-link"
+            href="https://github.com/samirdamle/jqt"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero container">
+        <div class="hero-badge">
+          <span class="dot" aria-hidden="true"></span>
+          100% local · Web Worker · Zero backend
+        </div>
+        <div class="hero-brand-row">
+          <img class="hero-logo" src="./jqt-logo.png" alt="JQT logo mark" width="84" height="84" />
+        </div>
+        <h1 class="hero-title">Swift JSON querying.<br />Smart transformations.</h1>
+        <p class="hero-subtitle">
+          <strong>JQT</strong> (pronounced “Jacket”) is a pure, deterministic, JSON-native
+          language for querying and reshaping JSON documents. Validate every query with JSON Schema
+          and run it safely in a sandboxed Web Worker.
+        </p>
+        <div class="hero-cta">
+          <a class="btn-primary" href="#playground">Open Playground</a>
+          <a class="btn-secondary" href="#examples">Browse 57 Examples</a>
+        </div>
+
+        <div class="symbol-grid">
+          <article class="symbol-card">
+            <code class="symbol-glyph">?</code>
+            <h3>Query</h3>
+            <p>Which records qualify? Pure boolean filters and quantifiers.</p>
+          </article>
+          <article class="symbol-card">
+            <code class="symbol-glyph">@</code>
+            <h3>Reference</h3>
+            <p>Which value? Dot paths, wildcards, root <code>@@</code>, lexical bindings.</p>
+          </article>
+          <article class="symbol-card">
+            <code class="symbol-glyph">$</code>
+            <h3>Function</h3>
+            <p>What operation? 48 pure built-ins plus sandboxed <code>$ext.*</code>.</p>
+          </article>
+          <article class="symbol-card">
+            <code class="symbol-glyph">&gt;</code>
+            <h3>Adapt</h3>
+            <p>What output? Copy, rename, mask, compute, and shape cleanly.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="playground" class="section container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Live Playground &amp; Validator</p>
+            <h2>Query your own JSON in real time.</h2>
+            <p class="section-desc">
+              Runs the real <code>@jqt/core</code> engine inside a dedicated Web Worker. Your pasted
+              JSON never leaves this browser tab.
+            </p>
+          </div>
+          <div class="toolbar">
+            <fieldset class="segmented reset-fieldset" aria-label="Execution mode">
+              <button type="button" data-exec="document" class="seg-btn active">Document</button>
+              <button type="button" data-exec="batch" class="seg-btn">Batch</button>
+            </fieldset>
+            <fieldset class="segmented reset-fieldset" aria-label="Error policy">
+              <button type="button" data-mode="strict" class="seg-btn active">Strict</button>
+              <button type="button" data-mode="lenient" class="seg-btn">Lenient</button>
+            </fieldset>
+            <button id="share-btn" type="button" class="btn-secondary small">Share link</button>
+            <button id="export-btn" type="button" class="btn-secondary small">Copy case JSON</button>
+          </div>
+        </div>
+
+        <div class="playground-shell">
+          <div class="pane">
+            <div class="pane-head">
+              <label for="input-editor">Input JSON</label>
+              <button id="format-input" type="button" class="ghost-btn">Format</button>
+            </div>
+            <textarea
+              id="input-editor"
+              class="code-editor"
+              spellcheck="false"
+              aria-label="Input JSON editor"
+            ></textarea>
+          </div>
+
+          <div class="pane">
+            <div class="pane-head">
+              <label for="query-editor">JQT Query</label>
+              <button id="format-query" type="button" class="ghost-btn">Format</button>
+            </div>
+            <textarea
+              id="query-editor"
+              class="code-editor"
+              spellcheck="false"
+              aria-label="JQT Query editor"
+            ></textarea>
+          </div>
+
+          <div class="pane pane-output">
+            <div class="pane-head">
+              <div class="out-tabs" role="tablist" aria-label="Result views">
+                <button type="button" role="tab" data-tab="output" class="tab-btn active">
+                  Output
+                </button>
+                <button type="button" role="tab" data-tab="trace" class="tab-btn">
+                  Trace &amp; Provenance
+                </button>
+                <button type="button" role="tab" data-tab="validator" class="tab-btn">
+                  Validator
+                </button>
+              </div>
+              <span id="status-pill" class="status-pill status-ok">Valid</span>
+            </div>
+            <div id="output-panel" class="output-body"></div>
+          </div>
+        </div>
+
+        <div class="telemetry-bar" aria-live="polite">
+          <span class="telemetry-privacy">Local Web Worker sandbox · Zero network calls</span>
+          <span id="telemetry-text" class="telemetry-metrics">Ready</span>
+        </div>
+      </section>
+
+      <section id="examples" class="section container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Conformance-Backed Gallery</p>
+            <h2>Examples that never drift from the spec.</h2>
+            <p class="section-desc">
+              Every card below is loaded directly from <code>conformance/cases/*.json</code> and
+              verified in CI. Click any card to run it in the playground.
+            </p>
+          </div>
+          <input
+            id="gallery-search"
+            class="search-input"
+            type="search"
+            placeholder="Filter examples..."
+            aria-label="Filter examples"
+          />
+        </div>
+        <fieldset id="gallery-filters" class="chip-row reset-fieldset" aria-label="Example categories"></fieldset>
+        <div id="gallery-grid" class="card-grid"></div>
+      </section>
+
+      <section id="compare" class="section container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Why Teams Choose JQT</p>
+            <h2>Built for readability, safety, and JSON Schema.</h2>
+            <p class="section-desc">
+              An honest look at how JQT compares with established JSON query languages.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th class="col-jqt">JQT v1</th>
+                <th>jq</th>
+                <th>JSONPath (RFC 9535)</th>
+                <th>JMESPath</th>
+                <th>JSONata</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Query syntax</td>
+                <td class="col-jqt">Pure JSON</td>
+                <td>Custom DSL</td>
+                <td>Path string</td>
+                <td>Expression string</td>
+                <td>Expression string</td>
+              </tr>
+              <tr>
+                <td>Selection vs. shaping</td>
+                <td class="col-jqt">Explicit <code>?</code> and <code>&gt;</code></td>
+                <td>Pipe filters</td>
+                <td>Selection only</td>
+                <td>Combined</td>
+                <td>Combined</td>
+              </tr>
+              <tr>
+                <td>Missing vs. <code>null</code> vs. <code>false</code></td>
+                <td class="col-jqt">Distinct <code>MISSING</code> sentinel</td>
+                <td><code>null</code> conflates missing</td>
+                <td>Nodelist omits missing</td>
+                <td><code>null</code> conflates missing</td>
+                <td><code>undefined</code> (JS-like)</td>
+              </tr>
+              <tr>
+                <td>JSON Schema validation</td>
+                <td class="col-jqt">Native Draft 2020-12</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+              </tr>
+              <tr>
+                <td>Structured errors</td>
+                <td class="col-jqt"><code>code</code>, <code>phase</code>, <code>path</code></td>
+                <td>Text errors</td>
+                <td>Parser errors</td>
+                <td>Text errors</td>
+                <td>Code + position</td>
+              </tr>
+              <tr>
+                <td>Safe defaults</td>
+                <td class="col-jqt">RE2 regex, key guard, budgets</td>
+                <td>Pure CLI</td>
+                <td>Query only</td>
+                <td>Pure</td>
+                <td>Host-dependent</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="snippet-compare">
+          <div class="chip-row" id="compare-tabs"></div>
+          <div class="compare-panels" id="compare-panels"></div>
+        </div>
+      </section>
+
+      <section id="stdlib" class="section container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Standard Library Reference</p>
+            <h2>48 pure, deterministic functions.</h2>
+            <p class="section-desc">
+              Generated directly from <code>docs/spec/stdlib-v1.json</code>. Zero Lodash runtime
+              dependency.
+            </p>
+          </div>
+          <div class="toolbar">
+            <fieldset class="segmented reset-fieldset" aria-label="Function category">
+              <button type="button" data-cat="All" class="seg-btn active">All (48)</button>
+              <button type="button" data-cat="Core" class="seg-btn">Core (17)</button>
+              <button type="button" data-cat="Standard" class="seg-btn">Standard (31)</button>
+            </fieldset>
+            <input
+              id="stdlib-search"
+              class="search-input"
+              type="search"
+              placeholder="Search $functions..."
+              aria-label="Search standard library functions"
+            />
+          </div>
+        </div>
+        <div id="stdlib-grid" class="stdlib-grid"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <div class="brand">
+          <img class="brand-logo" src="./jqt-logo.png" alt="JQT logo" width="24" height="24" />
+          <span class="muted">JQT v1 · MIT License · Media type <code>application/jqt+json</code></span>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/samirdamle/jqt/tree/main/docs/spec" target="_blank" rel="noreferrer">Spec</a>
+          <a href="https://github.com/samirdamle/jqt/tree/main/docs/adr" target="_blank" rel="noreferrer">ADRs</a>
+          <a href="https://github.com/samirdamle/jqt/tree/main/conformance" target="_blank" rel="noreferrer">Conformance</a>
+          <a href="https://github.com/samirdamle/jqt/blob/main/SECURITY.md" target="_blank" rel="noreferrer">Security</a>
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

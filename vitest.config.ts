@@ -6,7 +6,12 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["packages/*/src/**/*.ts"],
-      exclude: ["packages/*/src/index.ts", "packages/cli/src/bin.ts"],
+      exclude: [
+        "packages/*/src/index.ts",
+        "packages/cli/src/bin.ts",
+        "packages/playground/src/main.ts",
+        "packages/playground/src/worker.ts",
+      ],
       thresholds: {
         lines: 80,
         branches: 80,

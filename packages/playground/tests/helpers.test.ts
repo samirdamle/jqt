@@ -1,0 +1,136 @@
+import type { ErrorCode } from "@jqt/core";
+import { describe, expect, it } from "vitest";
+import {
+  buildConformanceCase,
+  decodeStateHash,
+  encodeStateHash,
+  explainError,
+  filterGallery,
+  formatBytes,
+  type GalleryCase,
+  MAX_SHARE_HASH_LENGTH,
+  suggestQuickFixes,
+} from "../src/helpers.js";
+
+describe("playground helpers", () => {
+  it("explains every canonical error code clearly", () => {
+    const codes: ErrorCode[] = [
+      "PARSE_ERROR",
+      "INVALID_PATH",
+      "FORBIDDEN_KEY",
+      "SCHEMA_ERROR",
+      "INVALID_OPERATOR",
+      "COLLISION_ERROR",
+      "SHADOWED_BINDING",
+      "UNKNOWN_FUNCTION",
+      "ARITY_ERROR",
+      "INVALID_REGEX",
+      "INVALID_NUMBER",
+      "DIVISION_BY_ZERO",
+      "TYPE_ERROR",
+      "BUDGET_EXCEEDED",
+      "EXTENSION_ERROR",
+    ];
+    for (const code of codes) {
+      expect(explainError({ code, phase: "eval", path: "$", message: "m" }).length).toBeGreaterThan(
+        10,
+      );
+    }
+  });
+
+  it("suggests actionable quick fixes", () => {
+    const inFix = suggestQuickFixes('{"?":{"role":{"in":["a"]}}}', {
+      code: "INVALID_OPERATOR",
+      phase: "validate",
+      path: "$.?.role.in",
+      message: 'Bare operator "in" is invalid; use "$in"',
+    });
+    expect(inFix[0]?.updatedQuery).toBe('{"?":{"role":{"$in":["a"]}}}');
+
+    const litFix = suggestQuickFixes('{"?":{"handle":{"=":"@john"}}}', {
+      code: "INVALID_PATH",
+      phase: "parse",
+      path: "$.?.handle",
+      message: 'Reference must start with "@": "@john"',
+    });
+    expect(litFix[0]?.updatedQuery).toContain('{"$literal":"@john"}');
+
+    const emptyFix = suggestQuickFixes("{}", {
+      code: "SCHEMA_ERROR",
+      phase: "validate",
+      path: "$",
+      message: 'JQT document must contain "?" or ">"',
+    });
+    expect(emptyFix[0]?.updatedQuery).toContain('"=": true');
+
+    const verFix = suggestQuickFixes('{"$version":"2.0",">":{}}', {
+      code: "SCHEMA_ERROR",
+      phase: "validate",
+      path: "$.$version",
+      message: "Unsupported",
+    });
+    expect(verFix[0]?.updatedQuery).toContain('"$version": "1.0"');
+  });
+
+  it("round-trips shareable URL hashes and rejects corrupt or oversized hashes", () => {
+    const state = {
+      input: '{"a":1}',
+      query: '{">":{"=":["a"]}}',
+      mode: "strict" as const,
+      execution: "document" as const,
+    };
+    const hash = encodeStateHash(state);
+    expect(hash).toBeTruthy();
+    expect(decodeStateHash(hash as string)).toEqual(state);
+
+    expect(decodeStateHash("")).toBeNull();
+    expect(decodeStateHash("#jqt=%%%invalid%%%")).toBeNull();
+    expect(decodeStateHash(`#jqt=${"a".repeat(MAX_SHARE_HASH_LENGTH)}`)).toBeNull();
+    expect(encodeStateHash({ ...state, input: "x".repeat(MAX_SHARE_HASH_LENGTH + 10) })).toBeNull();
+  });
+
+  it("filters gallery cases and exports valid conformance case JSON", () => {
+    const sample: GalleryCase[] = [
+      {
+        id: "one",
+        description: "Match example",
+        category: "projection",
+        specRef: "ADR-0002",
+        mode: "strict",
+        execution: "document",
+        galleryFeatured: true,
+        query: { ">": { "=": ["a"] } },
+        input: { a: 1 },
+        expected: { kind: "match", output: { a: 1 } },
+      },
+      {
+        id: "two",
+        description: "Error example",
+        category: "query-operators",
+        specRef: "ADR-0003",
+        mode: "strict",
+        execution: "document",
+        query: { "?": { role: { in: ["a"] } } },
+        input: {},
+        expected: { kind: "error", code: "INVALID_OPERATOR", phase: "validate" },
+      },
+    ];
+    expect(filterGallery(sample, "featured")).toHaveLength(1);
+    expect(filterGallery(sample, "errors")).toHaveLength(1);
+    expect(filterGallery(sample, "projection")).toHaveLength(1);
+    expect(filterGallery(sample, "all", "match")).toHaveLength(1);
+
+    const exported = JSON.parse(
+      buildConformanceCase(
+        { input: '{"a":1}', query: '{">":{"=":["a"]}}', mode: "strict", execution: "document" },
+        { kind: "match", output: { a: 1 } },
+      ),
+    ) as Record<string, unknown>;
+    expect(exported.mode).toBe("strict");
+    expect(exported.expected).toEqual({ kind: "match", output: { a: 1 } });
+
+    expect(formatBytes(42)).toBe("42 B");
+    expect(formatBytes(2048)).toBe("2.0 KB");
+    expect(formatBytes(2 * 1024 * 1024)).toBe("2.00 MB");
+  });
+});
