@@ -14,5 +14,6 @@ This directory records JQT's accepted architectural and language-specification d
 | [ADR-0008](0008-spec-v1-hardening-and-api-contract.md) | Spec v1.0 Hardening, Compile Contract, and Versioning | Accepted | Audit hardening, `stdlib-v1.json`, `application/jqt+json` |
 | [ADR-0009](0009-stats-domain-pack.md) | First-Party Domain Packs and `$stats.*` v1 | Accepted | `04-pack-stats-v1.md`, `pack-stats-v1.json` |
 | [ADR-0010](0010-typed-contracts-and-shapes.md) | Typed Contracts and Minimal JQT Shapes | Accepted | [`typed-contracts-strategy.md`](../plans/typed-contracts-strategy.md) |
+| [ADR-0011](0011-conditional-expressions-and-cases.md) | Conditional Expressions with `?` / `>` / `:` and `$cases` | Proposed | §6.1; supersedes ADR-0003 §2 in part |
 
 Source interview: [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md).
