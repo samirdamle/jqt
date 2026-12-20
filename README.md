@@ -1,2 +1,139 @@
-# JQT - JSON Query Transformer
-JSON Query Transformer (pronounced Jacket) is a new powerful standard for querying and transforming JSON documents.
+<p align="center">
+  <img src="design/jqt-logo.png" alt="JQT Logo" width="96" height="96" />
+</p>
+
+<h1 align="center">JQT — JSON Query Transformer</h1>
+
+<p align="center">
+  <strong>Pronounced "Jacket"</strong> · Declarative, JSON-native querying and transformation.<br />
+  Media type: <code>application/jqt+json</code> · Pure · Deterministic · Schema-validated · Zero Lodash runtime dependency.
+</p>
+
+---
+
+## Why JQT?
+
+Most JSON query languages force you to embed custom DSL strings inside JSON or run unsafe expressions. **JQT documents are pure JSON** with four clean responsibilities:
+
+| Symbol | Role | Question answered |
+| --- | --- | --- |
+| `?` | Query root | Which data qualifies? |
+| `@` | Source value reference | Which value? |
+| `$` | Function or expression operator | What operation? |
+| `>` | Adaptation root | What output structure? |
+
+Supporting symbols: `&` (AND), `|` (OR), `!` (NOT), and `=` (projection/copy in `>`, equality in `?`).
+
+## 10-Second Example
+
+Query:
+
+```json
+{
+  "$version": "1.0",
+  "?": {
+    "&": [
+      { "dept": { "=": "DEV" } },
+      { "price": { "$gt": "@cost" } }
+    ]
+  },
+  ">": {
+    "=": ["first_name", "last_name"],
+    "email": {
+      "$mask": { "value": "@email", "keepStart": 2, "keepEnd": 4, "mask": "***" }
+    },
+    "margin": { "$subtract": ["@price", "@cost"] }
+  }
+}
+```
+
+Input:
+
+```json
+{
+  "first_name": "Ada",
+  "last_name": "Lovelace",
+  "dept": "DEV",
+  "email": "ada@example.com",
+  "price": 120,
+  "cost": 80
+}
+```
+
+Output:
+
+```json
+{
+  "first_name": "Ada",
+  "last_name": "Lovelace",
+  "email": "ad***.com",
+  "margin": 40
+}
+```
+
+## How JQT Compares
+
+| Dimension | JQT | `jq` | JSONPath (RFC 9535) | JMESPath | JSONata |
+| --- | --- | --- | --- | --- | --- |
+| Query syntax | Pure JSON | Custom DSL | Path string | Expression string | Expression string |
+| Query vs. reshape | Explicit `?` and `>` | Pipe filters | Selection only | Combined | Combined |
+| Missing vs. `null` vs. `false` | Distinct `MISSING` sentinel | `null` conflates missing | Nodelist omits missing | `null` conflates missing | `undefined` (JS-like) |
+| Schema validation | Native Draft 2020-12 JSON Schema | No | No | No | No |
+| Structured errors | `code`, `phase`, `path`, `message` | Text errors | Parser errors | Text errors | Code + position |
+| Safe defaults | RE2 regex, `FORBIDDEN_KEY` guard, budgets | Pure CLI | Query only | Pure | Host-dependent |
+
+## Quick Start (Workspace)
+
+Requires Node.js `>=22` and `pnpm`:
+
+```bash
+pnpm install
+pnpm check
+```
+
+### Library (`@jqt/core`)
+
+Runtime-agnostic strict ESM (works in Node.js, browsers, Web Workers, Deno, Bun, and edge runtimes):
+
+```ts
+import { compile, evaluate, evaluateMany, createJqtTransformStream } from "@jqt/core";
+
+const query = compile({
+  "?": { dept: { "=": "DEV" } },
+  ">": { "=": ["name"], email: { $mask: { value: "@email", keepStart: 2, keepEnd: 4 } } },
+});
+
+const single = evaluate(query, { name: "Ada", dept: "DEV", email: "ada@example.com" });
+const batch = evaluateMany(query, records);
+const stream = readable.pipeThrough(createJqtTransformStream(query));
+```
+
+### CLI (`@jqt/cli`)
+
+```bash
+# Single JSON document from stdin
+node packages/cli/dist/bin.js \
+  -q '{"?":{"dept":{"=":"DEV"}},">":{"=":["name"]}}' \
+  <<< '{"name":"Ada","dept":"DEV"}'
+
+# Validate query without input
+node packages/cli/dist/bin.js -f query.json --validate-only
+
+# Batch JSON array or NDJSON stream
+node packages/cli/dist/bin.js -f query.json -i data.json --batch
+node packages/cli/dist/bin.js -f query.json -i data.ndjson --ndjson
+```
+
+Exit codes: `0` success/match, `1` noMatch (single-document mode), `2` structured error JSON on stderr.
+
+## Specifications, ADRs, and Conformance
+
+- **Language spec:** [`docs/spec/01-grammar-and-paths.md`](docs/spec/01-grammar-and-paths.md) · [`02-operators-and-semantics.md`](docs/spec/02-operators-and-semantics.md) · [`03-stdlib-v1.md`](docs/spec/03-stdlib-v1.md)
+- **Machine-readable assets:** [`jqt-v1.schema.json`](docs/spec/jqt-v1.schema.json) · [`stdlib-v1.json`](docs/spec/stdlib-v1.json)
+- **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`–`ADR-0008`)
+- **Language-agnostic conformance suite:** [`conformance/README.md`](conformance/README.md) (57 deterministic cases)
+- **Security model:** [`SECURITY.md`](SECURITY.md)
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).
