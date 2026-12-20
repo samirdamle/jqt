@@ -33,6 +33,7 @@ describe("playground helpers", () => {
       "TYPE_ERROR",
       "BUDGET_EXCEEDED",
       "EXTENSION_ERROR",
+      "CONTRACT_ERROR",
     ];
     for (const code of codes) {
       expect(explainError({ code, phase: "eval", path: "$", message: "m" }).length).toBeGreaterThan(

@@ -64,6 +64,8 @@ export function explainError(err: StructuredError): string {
       return "The query hit a safety budget (maxSteps, maxDepth, maxTimeoutMs, or maxOutputBytes).";
     case "EXTENSION_ERROR":
       return "Host extension threw an error or returned a non-JSON value.";
+    case "CONTRACT_ERROR":
+      return "The query or payload does not match the declared input or output contract.";
   }
 }
 
