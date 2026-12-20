@@ -2,7 +2,7 @@
 
 **JQT** (JSON Query Transformer, pronounced "Jacket") is a declarative, JSON-native language for querying and transforming JSON documents.
 
-**Current status:** Specification stage. No runtime, package manifest, or source code exists yet. Treat every item in [`docs/plans/jqt-proposal.md`](docs/plans/jqt-proposal.md) §13 as unsettled until explicitly decided and recorded.
+**Current status:** Specification stage. No runtime, package manifest, or source code exists yet. The initial §13 design decisions are settled in [`docs/adr/`](docs/adr/README.md). Formal grammar, the v1 function inventory, and the JSON conformance suite remain to be written before implementation.
 
 ## Context Pointers
 
@@ -12,7 +12,8 @@ Read the relevant section of [`docs/plans/jqt-proposal.md`](docs/plans/jqt-propo
 - **Standard library and Lodash** (categories, compatibility caveats, mutation, security): read §7.
 - **Arrays, scoping, and nested transforms** (`$map`, `$filter`, `$reduce`, `as` bindings): read §5.2 and §8.
 - **Edge cases** (missing vs. `null` vs. `false`, type coercion, copy behavior, errors, path grammar, execution model, purity): read §10.
-- **Design principles and open questions**: read §12 and §13.
+- **Settled design decisions (ADR-0001 through ADR-0005):** read [`docs/adr/README.md`](docs/adr/README.md).
+- **Design principles and decision index:** read §12 and §13.
 
 ## Core Architecture
 
@@ -38,9 +39,9 @@ Supporting symbols: `&` (AND), `|` (OR), `!` (NOT), and `=` (projection/copy in 
 
 ## Workflow
 
-1. **Check open questions before coding.** Consult §13 of [`docs/plans/jqt-proposal.md`](docs/plans/jqt-proposal.md) whenever a task touches grammar, operators, scoping, projection, missing values, error policy, Lodash inventory, custom functions, or execution scope. Surface unsettled decisions to the user before locking in semantics.
+1. **Check ADRs before proposing or coding semantics.** Consult [`docs/adr/README.md`](docs/adr/README.md) whenever a task touches references, scoping, paths, projection, query operators, missing values, type coercion, error policy, stdlib, custom functions, or execution scope. Surface any new unsettled edge case to the user before locking in semantics.
 2. **Persist decisions and specs in the repo.** Save docs, user interviews, specs, and design decisions in version control. Record significant architectural decisions as Markdown ADRs under `docs/adr/`.
-3. **Maintain one source of truth.** When a §13 decision is settled, record it in `docs/plans/jqt-proposal.md` (or the dedicated spec/ADR that replaces it) and remove it from the open-questions list.
+3. **Maintain one source of truth.** When a decision changes or a new decision is settled, update or supersede the relevant ADR and sync [`docs/plans/jqt-proposal.md`](docs/plans/jqt-proposal.md) §13.
 4. **Practice spec-driven development, then TDD.** Formalize grammar, semantics, and edge cases before writing parser or evaluator code. Target at least 80% test coverage with purposeful, deterministic E2E and regression tests. Avoid tautological or flaky tests.
 5. **Ship agent-ready work.** Write detailed, agent-ready GitHub issues, feature branches, and pull requests.
 6. **Match repository state.** Check what runtime, language, and tooling actually exist before adding scripts or config. The Node.js `.gitignore` template alone does not commit the project to a stack.
