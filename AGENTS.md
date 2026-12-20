@@ -15,6 +15,7 @@ Read the relevant section of [`docs/plans/jqt-proposal.md`](docs/plans/jqt-propo
 - **Settled design decisions (ADR-0001 through ADR-0005):** read [`docs/adr/README.md`](docs/adr/README.md).
 - **Formal v1 grammar, path EBNF, and JSON Schema:** read [`docs/spec/01-grammar-and-paths.md`](docs/spec/01-grammar-and-paths.md) and [`docs/spec/jqt-v1.schema.json`](docs/spec/jqt-v1.schema.json).
 - **Operator truth tables, `strict`/`lenient`, and error registry:** read [`docs/spec/02-operators-and-semantics.md`](docs/spec/02-operators-and-semantics.md).
+- **v1 standard library (`Core`/`Standard`) and extension contract:** read [`docs/spec/03-stdlib-v1.md`](docs/spec/03-stdlib-v1.md).
 - **Design principles and decision index:** read §12 and §13.
 
 ## Core Architecture
