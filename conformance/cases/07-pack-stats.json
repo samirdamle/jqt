@@ -1,0 +1,210 @@
+{
+  "suite": "07-pack-stats",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "stats-opt-in-required",
+      "description": "Rejects $stats.median with UNKNOWN_FUNCTION when stats pack is not enabled",
+      "category": "stats-pack",
+      "specRef": "ADR-0009 §1; spec/04 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": { ">": { "m": { "$stats.median": [1, 2, 3] } } },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "UNKNOWN_FUNCTION",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "stats-median-and-mode-ties",
+      "description": "Computes R-7 median on odd/even arrays and returns all tied modes sorted ascending",
+      "category": "stats-pack",
+      "packs": ["stats"],
+      "specRef": "ADR-0009 §2–§3; spec/04 §2",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "medOdd": { "$stats.median": [30, 10, 20] },
+          "medEven": { "$stats.median": [10, 40, 20, 30] },
+          "modesNum": { "$stats.mode": [3, 1, 2, 3, 1] },
+          "modesStr": { "$stats.mode": ["b", "a", "b", "a", "c"] }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "medOdd": 20,
+          "medEven": 25,
+          "modesNum": [1, 3],
+          "modesStr": ["a", "b"]
+        }
+      }
+    },
+    {
+      "id": "stats-percentile-quantile-iqr-range",
+      "description": "Computes R-7 percentile, quantile, IQR, and range",
+      "category": "stats-pack",
+      "packs": ["stats"],
+      "specRef": "spec/04 §1–§2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "p25": { "$stats.percentile": { "input": [1, 2, 3, 4, 5], "p": 25 } },
+          "q75": { "$stats.quantile": { "input": [1, 2, 3, 4, 5], "q": 0.75 } },
+          "iqr": { "$stats.iqr": [1, 2, 3, 4, 5] },
+          "rng": { "$stats.range": [1, 2, 3, 4, 5] }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": { "p25": 2, "q75": 4, "iqr": 2, "rng": 4 }
+      }
+    },
+    {
+      "id": "stats-variance-stddev-sample-vs-pop",
+      "description": "Uses sample (n-1) by default and population (n) when sample is false",
+      "category": "stats-pack",
+      "packs": ["stats"],
+      "specRef": "ADR-0009 §3; spec/04 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "varSample": { "$stats.variance": { "input": [2, 4, 4, 4, 5, 5, 7, 9] } },
+          "varPop": { "$stats.variance": { "input": [2, 4, 4, 4, 5, 5, 7, 9], "sample": false } },
+          "sdPop": { "$stats.stdDev": { "input": [2, 4, 4, 4, 5, 5, 7, 9], "sample": false } }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "varSample": 4.571428571428571,
+          "varPop": 4,
+          "sdPop": 2
+        }
+      }
+    },
+    {
+      "id": "stats-cov-corr-zscore",
+      "description": "Computes sample covariance, Pearson correlation, and standardized z-scores",
+      "category": "stats-pack",
+      "packs": ["stats"],
+      "specRef": "spec/04 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "cov": { "$stats.covariance": { "x": [1, 2, 3], "y": [2, 4, 6] } },
+          "corr": { "$stats.correlation": { "x": [1, 2, 3], "y": [2, 4, 6] } },
+          "z": { "$stats.zScore": { "input": [2, 4, 4, 4, 5, 5, 7, 9], "sample": false } }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "cov": 2,
+          "corr": 1,
+          "z": [-1.5, -0.5, -0.5, -0.5, 0, 0, 1, 2]
+        }
+      }
+    },
+    {
+      "id": "stats-describe-summary",
+      "description": "Builds full describe summary object with count, quartiles, mean, spread",
+      "category": "stats-pack",
+      "packs": ["stats"],
+      "specRef": "spec/04 §2",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        ">": {
+          "summary": { "$stats.describe": [1, 2, 3, 4, 5] }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "summary": {
+            "count": 5,
+            "min": 1,
+            "q1": 2,
+            "median": 3,
+            "mean": 3,
+            "q3": 4,
+            "max": 5,
+            "variance": 2.5,
+            "stdDev": 1.5811388300841898,
+            "iqr": 2,
+            "range": 4
+          }
+        }
+      }
+    },
+    {
+      "id": "stats-empty-and-zero-var-return-missing",
+      "description": "Returns MISSING (omits keys) instead of NaN for empty arrays, n<2 sample, and zero-variance correlation/zScore",
+      "category": "stats-pack",
+      "packs": ["stats"],
+      "specRef": "ADR-0009 §3; spec/04 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "ok": true,
+          "emptyMed": { "$stats.median": [] },
+          "singleVar": { "$stats.variance": { "input": [5] } },
+          "constCorr": { "$stats.correlation": { "x": [3, 3, 3], "y": [1, 2, 3] } },
+          "constZ": { "$stats.zScore": { "input": [3, 3, 3] } }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": { "ok": true }
+      }
+    },
+    {
+      "id": "stats-percentile-out-of-range-error",
+      "description": "Rejects percentile p > 100 with TYPE_ERROR in strict mode",
+      "category": "stats-pack",
+      "packs": ["stats"],
+      "specRef": "spec/04 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": { ">": { "bad": { "$stats.percentile": { "input": [1, 2], "p": 150 } } } },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "stats-cov-length-mismatch-error",
+      "description": "Rejects covariance with unequal array lengths",
+      "category": "stats-pack",
+      "packs": ["stats"],
+      "specRef": "spec/04 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": { ">": { "bad": { "$stats.covariance": { "x": [1, 2], "y": [1] } } } },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    }
+  ]
+}

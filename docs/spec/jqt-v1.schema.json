@@ -233,7 +233,7 @@
     },
     "FunctionName": {
       "type": "string",
-      "pattern": "^\\$([a-z][A-Za-z0-9]*|ext\\.[a-z][A-Za-z0-9_]*\\.[a-z][A-Za-z0-9_]*)$",
+      "pattern": "^\\$([a-z][A-Za-z0-9]*|stats\\.[a-z][A-Za-z0-9]*|ext\\.[a-z][A-Za-z0-9_]*\\.[a-z][A-Za-z0-9_]*)$",
       "not": {
         "enum": ["$literal", "$if", "$map", "$filter", "$reduce"]
       }

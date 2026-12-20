@@ -1,0 +1,19 @@
+{
+  "spec": "jqt-pack-stats",
+  "pack": "stats",
+  "version": "1.0.0",
+  "functions": [
+    { "name": "$stats.median", "category": "Pack: stats", "group": "central", "paramForm": "array", "returns": "number|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.mode", "category": "Pack: stats", "group": "central", "paramForm": "array", "returns": "array|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.percentile", "category": "Pack: stats", "group": "central", "paramForm": "object", "requiredArgs": ["input", "p"], "returns": "number|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.quantile", "category": "Pack: stats", "group": "central", "paramForm": "object", "requiredArgs": ["input", "q"], "returns": "number|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.variance", "category": "Pack: stats", "group": "spread", "paramForm": "object", "requiredArgs": ["input"], "optionalArgs": ["sample"], "returns": "number|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.stdDev", "category": "Pack: stats", "group": "spread", "paramForm": "object", "requiredArgs": ["input"], "optionalArgs": ["sample"], "returns": "number|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.range", "category": "Pack: stats", "group": "spread", "paramForm": "array", "returns": "number|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.iqr", "category": "Pack: stats", "group": "spread", "paramForm": "array", "returns": "number|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.covariance", "category": "Pack: stats", "group": "relation", "paramForm": "object", "requiredArgs": ["x", "y"], "optionalArgs": ["sample"], "returns": "number|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.correlation", "category": "Pack: stats", "group": "relation", "paramForm": "object", "requiredArgs": ["x", "y"], "returns": "number|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.zScore", "category": "Pack: stats", "group": "scaling", "paramForm": "object", "requiredArgs": ["input"], "optionalArgs": ["sample"], "returns": "array|MISSING", "pure": true, "deterministic": true },
+    { "name": "$stats.describe", "category": "Pack: stats", "group": "summary", "paramForm": "array", "returns": "object|MISSING", "pure": true, "deterministic": true }
+  ]
+}

@@ -52,7 +52,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const { id, queryText, inputText, mode, execution } = event.data;
   try {
     const parsedQuery = parseJson(queryText, "$query");
-    const compiled = compile(parsedQuery, { mode });
+    const compiled = compile(parsedQuery, { mode, packs: ["stats"] });
     const parsedInput = parseJson(inputText, "$input");
 
     if (execution === "batch") {
