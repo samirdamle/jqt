@@ -47,7 +47,7 @@ export function explainError(err: StructuredError): string {
     case "SHADOWED_BINDING":
       return "Rename the nested `as` or `acc` binding so it does not reuse an active outer name.";
     case "UNKNOWN_FUNCTION":
-      return "Check the function name in the Stdlib Reference below or register host extensions under $ext.<ns>.<name>.";
+      return "Check the function name in the Functions list below or register host extensions under $ext.<ns>.<name>.";
     case "ARITY_ERROR":
       return "Supply all required named arguments or the minimum number of array items for this function.";
     case "INVALID_REGEX":
