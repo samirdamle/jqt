@@ -2,7 +2,7 @@
 
 **JQT** (JSON Query Transformer, pronounced "Jacket") is a declarative, JSON-native language for querying and transforming JSON documents.
 
-**Current status:** Specification stage. No runtime, package manifest, or source code exists yet. The initial §13 design decisions are settled in [`docs/adr/`](docs/adr/README.md). Formal grammar, the v1 function inventory, and the JSON conformance suite remain to be written before implementation.
+**Current status:** Ready for Phase 1 TDD implementation. All v1 specs (`docs/spec/`), ADRs (`0001`–`0007`), and the JSON conformance suite (`conformance/`) are settled. No package manifest or source code has been scaffolded yet.
 
 ## Context Pointers
 
@@ -12,7 +12,7 @@ Read the relevant section of [`docs/plans/jqt-proposal.md`](docs/plans/jqt-propo
 - **Standard library and Lodash** (categories, compatibility caveats, mutation, security): read §7.
 - **Arrays, scoping, and nested transforms** (`$map`, `$filter`, `$reduce`, `as` bindings): read §5.2 and §8.
 - **Edge cases** (missing vs. `null` vs. `false`, type coercion, copy behavior, errors, path grammar, execution model, purity): read §10.
-- **Settled design decisions (ADR-0001 through ADR-0005):** read [`docs/adr/README.md`](docs/adr/README.md).
+- **Settled design decisions (ADR-0001 through ADR-0007):** read [`docs/adr/README.md`](docs/adr/README.md).
 - **Formal v1 grammar, path EBNF, and JSON Schema:** read [`docs/spec/01-grammar-and-paths.md`](docs/spec/01-grammar-and-paths.md) and [`docs/spec/jqt-v1.schema.json`](docs/spec/jqt-v1.schema.json).
 - **Operator truth tables, `strict`/`lenient`, and error registry:** read [`docs/spec/02-operators-and-semantics.md`](docs/spec/02-operators-and-semantics.md).
 - **v1 standard library (`Core`/`Standard`) and extension contract:** read [`docs/spec/03-stdlib-v1.md`](docs/spec/03-stdlib-v1.md).
@@ -48,4 +48,4 @@ Supporting symbols: `&` (AND), `|` (OR), `!` (NOT), and `=` (projection/copy in 
 3. **Maintain one source of truth.** When a decision changes or a new decision is settled, update or supersede the relevant ADR and sync [`docs/plans/jqt-proposal.md`](docs/plans/jqt-proposal.md) §13.
 4. **Practice spec-driven development, then TDD.** Formalize grammar, semantics, and edge cases before writing parser or evaluator code. Target at least 80% test coverage with purposeful, deterministic E2E and regression tests. Avoid tautological or flaky tests.
 5. **Ship agent-ready work.** Write detailed, agent-ready GitHub issues, feature branches, and pull requests.
-6. **Match repository state.** Check what runtime, language, and tooling actually exist before adding scripts or config. The Node.js `.gitignore` template alone does not commit the project to a stack.
+6. **Match repository state.** Check what runtime, language, and tooling files actually exist before running scripts or adding config. Target stack is settled in [ADR-0007](docs/adr/0007-runtime-language-and-tooling.md) (`TypeScript` strict ESM, `pnpm` workspaces, Biome, Vitest ≥80%, zero Lodash runtime dep).
