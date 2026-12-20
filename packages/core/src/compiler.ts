@@ -1,4 +1,5 @@
 import { jqtError } from "./errors.js";
+import { STATS_FUNCTION_NAMES } from "./packs/stats.js";
 import { destinationKeyPath, parsePath } from "./path.js";
 import { compileRegex } from "./regex.js";
 import { BUILTIN_FUNCTION_NAMES, createExtensionRegistry } from "./stdlib.js";
@@ -11,6 +12,7 @@ import type {
   ExprAst,
   ExtensionRegistry,
   JqtOptions,
+  PackName,
   ProjectionAst,
   QueryAst,
 } from "./types.js";
@@ -390,6 +392,7 @@ function compileExpr(
   raw: unknown,
   scope: ReadonlySet<string>,
   extensions: ExtensionRegistry,
+  packs: ReadonlySet<PackName>,
   errPath: string,
 ): ExprAst {
   if (raw === null || typeof raw === "boolean") {
@@ -414,7 +417,7 @@ function compileExpr(
   if (Array.isArray(raw)) {
     return {
       kind: "array",
-      items: raw.map((el, i) => compileExpr(el, scope, extensions, `${errPath}[${i}]`)),
+      items: raw.map((el, i) => compileExpr(el, scope, extensions, packs, `${errPath}[${i}]`)),
       errPath,
     };
   }
@@ -448,9 +451,9 @@ function compileExpr(
       }
       assertExactKeys(argRaw, ["when", "then"], ["else"], fnPath);
       const when = compileQuery(argRaw.when, true, scope, `${fnPath}.when`);
-      const thenExpr = compileExpr(argRaw.then, scope, extensions, `${fnPath}.then`);
+      const thenExpr = compileExpr(argRaw.then, scope, extensions, packs, `${fnPath}.then`);
       const elseExpr = hasOwn(argRaw, "else")
-        ? compileExpr(argRaw.else, scope, extensions, `${fnPath}.else`)
+        ? compileExpr(argRaw.else, scope, extensions, packs, `${fnPath}.else`)
         : undefined;
       return { kind: "if", when, thenExpr, elseExpr, errPath: fnPath };
     }
@@ -460,10 +463,10 @@ function compileExpr(
         throw jqtError("SCHEMA_ERROR", "validate", fnPath, "$map requires { input, as, value }");
       }
       assertExactKeys(argRaw, ["input", "as", "value"], [], fnPath);
-      const input = compileExpr(argRaw.input, scope, extensions, `${fnPath}.input`);
+      const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
       const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
       const innerScope = addBinding(scope, asName, `${fnPath}.as`);
-      const value = compileExpr(argRaw.value, innerScope, extensions, `${fnPath}.value`);
+      const value = compileExpr(argRaw.value, innerScope, extensions, packs, `${fnPath}.value`);
       return { kind: "map", input, as: asName, value, errPath: fnPath };
     }
 
@@ -472,7 +475,7 @@ function compileExpr(
         throw jqtError("SCHEMA_ERROR", "validate", fnPath, "$filter requires { input, as, where }");
       }
       assertExactKeys(argRaw, ["input", "as", "where"], [], fnPath);
-      const input = compileExpr(argRaw.input, scope, extensions, `${fnPath}.input`);
+      const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
       const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
       const innerScope = addBinding(scope, asName, `${fnPath}.as`);
       const where = compileQuery(argRaw.where, true, innerScope, `${fnPath}.where`);
@@ -489,8 +492,8 @@ function compileExpr(
         );
       }
       assertExactKeys(argRaw, ["input", "as", "acc", "initial", "value"], [], fnPath);
-      const input = compileExpr(argRaw.input, scope, extensions, `${fnPath}.input`);
-      const initial = compileExpr(argRaw.initial, scope, extensions, `${fnPath}.initial`);
+      const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
+      const initial = compileExpr(argRaw.initial, scope, extensions, packs, `${fnPath}.initial`);
       const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
       const accName = validateIdentifier(argRaw.acc, `${fnPath}.acc`);
       if (asName === accName) {
@@ -503,7 +506,7 @@ function compileExpr(
       }
       const withAs = addBinding(scope, asName, `${fnPath}.as`);
       const innerScope = addBinding(withAs, accName, `${fnPath}.acc`);
-      const value = compileExpr(argRaw.value, innerScope, extensions, `${fnPath}.value`);
+      const value = compileExpr(argRaw.value, innerScope, extensions, packs, `${fnPath}.value`);
       return { kind: "reduce", input, as: asName, acc: accName, initial, value, errPath: fnPath };
     }
 
@@ -518,13 +521,13 @@ function compileExpr(
       }
       const opt = fnName === "$orderBy" ? ["direction"] : [];
       assertExactKeys(argRaw, ["input", "as", "key"], opt, fnPath);
-      const input = compileExpr(argRaw.input, scope, extensions, `${fnPath}.input`);
+      const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
       const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
       const innerScope = addBinding(scope, asName, `${fnPath}.as`);
-      const key = compileExpr(argRaw.key, innerScope, extensions, `${fnPath}.key`);
+      const key = compileExpr(argRaw.key, innerScope, extensions, packs, `${fnPath}.key`);
       const direction =
         fnName === "$orderBy" && hasOwn(argRaw, "direction")
-          ? compileExpr(argRaw.direction, scope, extensions, `${fnPath}.direction`)
+          ? compileExpr(argRaw.direction, scope, extensions, packs, `${fnPath}.direction`)
           : undefined;
       return {
         kind: "byCall",
@@ -542,15 +545,16 @@ function compileExpr(
         throw jqtError("SCHEMA_ERROR", "validate", fnPath, "$find requires { input, as, where }");
       }
       assertExactKeys(argRaw, ["input", "as", "where"], [], fnPath);
-      const input = compileExpr(argRaw.input, scope, extensions, `${fnPath}.input`);
+      const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
       const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
       const innerScope = addBinding(scope, asName, `${fnPath}.as`);
       const where = compileQuery(argRaw.where, true, innerScope, `${fnPath}.where`);
       return { kind: "find", input, as: asName, where, errPath: fnPath };
     }
 
-    // Standard / Core / Extension call
-    if (!BUILTIN_FUNCTION_NAMES.has(fnName)) {
+    // Standard / Core / Pack / Extension call
+    const isStatsFn = packs.has("stats") && STATS_FUNCTION_NAMES.has(fnName);
+    if (!BUILTIN_FUNCTION_NAMES.has(fnName) && !isStatsFn) {
       if (!EXT_NAME_RE.test(fnName) || !extensions.has(fnName)) {
         throw jqtError("UNKNOWN_FUNCTION", "validate", fnPath, `Unknown function "${fnName}"`);
       }
@@ -558,7 +562,7 @@ function compileExpr(
     return {
       kind: "call",
       name: fnName,
-      arg: compileExpr(argRaw, scope, extensions, fnPath),
+      arg: compileExpr(argRaw, scope, extensions, packs, fnPath),
       errPath: fnPath,
     };
   }
@@ -568,7 +572,7 @@ function compileExpr(
     assertSafeKey(k, "validate", `${errPath}.${k}`);
     return {
       key: k,
-      value: compileExpr(raw[k], scope, extensions, `${errPath}.${k}`),
+      value: compileExpr(raw[k], scope, extensions, packs, `${errPath}.${k}`),
     };
   });
   return { kind: "object", entries, errPath };
@@ -577,6 +581,7 @@ function compileExpr(
 function compileAdaptation(
   raw: unknown,
   extensions: ExtensionRegistry,
+  packs: ReadonlySet<PackName>,
   errPath: string,
 ): AdaptationAst {
   if (!isPlainObject(raw)) {
@@ -603,7 +608,7 @@ function compileAdaptation(
     assertSafeKey(key, "validate", `${errPath}.${key}`);
     entries.push({
       key,
-      value: compileExpr(raw[key], emptyScope, extensions, `${errPath}.${key}`),
+      value: compileExpr(raw[key], emptyScope, extensions, packs, `${errPath}.${key}`),
     });
   }
 
@@ -637,6 +642,7 @@ export function compile(query: unknown, options: JqtOptions = {}): CompiledQuery
     ...DEFAULT_BUDGETS,
     ...options.budgets,
   });
+  const packs = new Set<PackName>(options.packs ?? []);
   const extensions = options.extensions ?? createExtensionRegistry();
   const emptyScope = new Set<string>();
 
@@ -644,13 +650,14 @@ export function compile(query: unknown, options: JqtOptions = {}): CompiledQuery
     ? compileQuery(query["?"], false, emptyScope, "$.?")
     : undefined;
   const compiledAdaptation = hasOwn(query, ">")
-    ? compileAdaptation(query[">"], extensions, "$.>")
+    ? compileAdaptation(query[">"], extensions, packs, "$.>")
     : undefined;
 
   return Object.freeze({
     version: "1.0",
     mode,
     budgets,
+    packs,
     query: compiledQuery,
     adaptation: compiledAdaptation,
     extensions,

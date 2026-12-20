@@ -6,6 +6,7 @@ export {
   evaluateMany,
   evaluateStream,
 } from "./evaluator.js";
+export { STATS_FUNCTION_NAMES } from "./packs/stats.js";
 export {
   BUILTIN_FUNCTION_NAMES,
   CORE_FUNCTION_NAMES,
@@ -22,6 +23,7 @@ export type {
   ExtensionRegistry,
   JqtOptions,
   OutputType,
+  PackName,
   ProvenanceKind,
 } from "./types.js";
 export {

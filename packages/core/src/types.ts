@@ -120,10 +120,13 @@ export interface AdaptationAst {
   readonly errPath: string;
 }
 
+export type PackName = "stats";
+
 export interface CompiledQuery {
   readonly version: "1.0";
   readonly mode: Mode;
   readonly budgets: Budgets;
+  readonly packs: ReadonlySet<PackName>;
   readonly query: QueryAst | undefined;
   readonly adaptation: AdaptationAst | undefined;
   readonly extensions: ExtensionRegistry;
@@ -151,6 +154,7 @@ export interface ExtensionRegistry {
 export interface JqtOptions {
   readonly mode?: Mode;
   readonly budgets?: Partial<Budgets>;
+  readonly packs?: readonly PackName[];
   readonly extensions?: ExtensionRegistry;
 }
 

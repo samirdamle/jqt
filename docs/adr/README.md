@@ -12,5 +12,6 @@ This directory records JQT's accepted architectural and language-specification d
 | [ADR-0006](0006-demo-site-architecture.md) | GitHub Pages Demo Site Architecture | Accepted | [`demo-site-strategy.md`](../plans/demo-site-strategy.md), #6, #7 |
 | [ADR-0007](0007-runtime-language-and-tooling.md) | Runtime Language, Package Layout, and Tooling | Accepted | #7, ADR-0005, ADR-0006 |
 | [ADR-0008](0008-spec-v1-hardening-and-api-contract.md) | Spec v1.0 Hardening, Compile Contract, and Versioning | Accepted | Audit hardening, `stdlib-v1.json`, `application/jqt+json` |
+| [ADR-0009](0009-stats-domain-pack.md) | First-Party Domain Packs and `$stats.*` v1 | Accepted | `04-pack-stats-v1.md`, `pack-stats-v1.json` |
 
 Source interview: [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md).

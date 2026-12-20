@@ -5,6 +5,8 @@ import suite03 from "../../../conformance/cases/03-query-operators.json";
 import suite04 from "../../../conformance/cases/04-missing-types-errors.json";
 import suite05 from "../../../conformance/cases/05-stdlib.json";
 import suite06 from "../../../conformance/cases/06-extensions-budgets.json";
+import suite07 from "../../../conformance/cases/07-pack-stats.json";
+import packStatsManifest from "../../../docs/spec/pack-stats-v1.json";
 import stdlibManifest from "../../../docs/spec/stdlib-v1.json";
 import {
   buildConformanceCase,
@@ -25,6 +27,7 @@ const ALL_CASES: GalleryCase[] = [
   ...(suite04.cases as GalleryCase[]),
   ...(suite05.cases as GalleryCase[]),
   ...(suite06.cases as GalleryCase[]),
+  ...(suite07.cases as GalleryCase[]),
 ];
 
 const GALLERY_FILTERS = [
@@ -35,6 +38,7 @@ const GALLERY_FILTERS = [
   { id: "query-operators", label: "Query Operators" },
   { id: "missing-types-errors", label: "Missing & Types" },
   { id: "stdlib", label: "Stdlib" },
+  { id: "stats-pack", label: "Stats Pack" },
   { id: "errors", label: "Try Breaking It" },
 ];
 
@@ -380,7 +384,8 @@ function renderStdlib(): void {
     .trim()
     .toLowerCase();
   const grid = document.getElementById("stdlib-grid") as HTMLDivElement;
-  const items = stdlibManifest.functions.filter((fn) => {
+  const allFns = [...stdlibManifest.functions, ...packStatsManifest.functions];
+  const items = allFns.filter((fn) => {
     if (activeStdlibCat !== "All" && fn.category !== activeStdlibCat) return false;
     if (!search) return true;
     return fn.name.toLowerCase().includes(search) || fn.group.toLowerCase().includes(search);

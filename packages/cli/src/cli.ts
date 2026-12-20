@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { compile, evaluate, evaluateMany, JqtError, type Mode } from "@jqt/core";
+import { compile, evaluate, evaluateMany, JqtError, type Mode, type PackName } from "@jqt/core";
 
 export interface CliIo {
   readonly readFile: (path: string) => string;
@@ -13,6 +13,7 @@ interface ParsedArgs {
   queryFile?: string;
   inputFile?: string;
   mode: Mode;
+  packs: PackName[];
   batch: boolean;
   ndjson: boolean;
   validateOnly: boolean;
@@ -32,6 +33,7 @@ Options:
   -f, --query-file <path>  Path to JQT query JSON file
   -i, --input <path>       Path to input JSON file (defaults to stdin)
   -m, --mode <mode>        strict (default) or lenient
+      --packs <list>       Comma-separated opt-in domain packs (e.g. stats)
       --batch              Treat input JSON array as batch of documents
       --ndjson             Stream newline-delimited JSON input/output
       --validate-only      Validate query without evaluating input
@@ -43,6 +45,7 @@ Options:
 function parseArgs(argv: readonly string[]): ParsedArgs {
   const args: ParsedArgs = {
     mode: "strict",
+    packs: [],
     batch: false,
     ndjson: false,
     validateOnly: false,
@@ -87,6 +90,24 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
           );
         }
         args.mode = m;
+        break;
+      }
+      case "--packs": {
+        const raw = next();
+        for (const item of raw
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)) {
+          if (item !== "stats") {
+            throw new JqtError(
+              "PARSE_ERROR",
+              "parse",
+              "$cli",
+              `Unknown pack "${item}"; available packs: stats`,
+            );
+          }
+          if (!args.packs.includes(item)) args.packs.push(item);
+        }
         break;
       }
       case "--batch":
@@ -160,7 +181,7 @@ export async function runCli(argv: readonly string[], io: CliIo = defaultCliIo()
     }
     const rawQuery = args.query ?? io.readFile(args.queryFile as string);
     const parsedQuery = parseJsonStrict(rawQuery, "$query");
-    const compiled = compile(parsedQuery, { mode: args.mode });
+    const compiled = compile(parsedQuery, { mode: args.mode, packs: args.packs });
 
     if (args.validateOnly) {
       io.stdout(formatJson({ valid: true, version: compiled.version }, args.pretty));

@@ -72,6 +72,18 @@ describe("@jqt/cli", () => {
     expect(ndjson.out.map((l) => JSON.parse(l))).toEqual([{ id: "y" }, { id: "z" }]);
   });
 
+  it("supports --packs stats and rejects unknown packs", async () => {
+    const ok = makeIo({}, JSON.stringify({ vals: [1, 2, 3, 4, 5] }));
+    expect(
+      await runCli(["--packs", "stats", "-q", '{">":{"med":{"$stats.median":"@vals"}}}'], ok.io),
+    ).toBe(0);
+    expect(JSON.parse(ok.out[0] as string)).toEqual({ med: 3 });
+
+    const bad = makeIo({}, "{}");
+    expect(await runCli(["--packs", "unknown", "-q", '{">":{}}'], bad.io)).toBe(2);
+    expect((JSON.parse(bad.err[0] as string) as { code: string }).code).toBe("PARSE_ERROR");
+  });
+
   it("supports lenient mode and reports structured JSON errors with exit code 2", async () => {
     const len = makeIo({}, JSON.stringify({ age: "bad" }));
     expect(await runCli(["-q", '{"?":{"age":{"$gte":18}}}', "-m", "lenient"], len.io)).toBe(1);

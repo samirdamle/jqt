@@ -1,5 +1,6 @@
 import { BudgetTracker } from "./budget.js";
 import { jqtError } from "./errors.js";
+import { callStatsFunction, STATS_FUNCTION_NAMES } from "./packs/stats.js";
 import { evalSegments, type ParsedPath, setDestination } from "./path.js";
 import { compileRegex, testRegex } from "./regex.js";
 import { callBuiltin, invokeExtension } from "./stdlib.js";
@@ -434,6 +435,9 @@ function evalExpr(
         const ext = ctx.compiled.extensions.get(expr.name);
         if (ext) {
           return invokeExtension(ext, evaluatedArg, expr.errPath);
+        }
+        if (ctx.compiled.packs.has("stats") && STATS_FUNCTION_NAMES.has(expr.name)) {
+          return callStatsFunction(expr.name, evaluatedArg, ctx.mode, ctx.budget, expr.errPath);
         }
         return callBuiltin(expr.name, evaluatedArg, ctx.mode, ctx.budget, expr.errPath);
       }

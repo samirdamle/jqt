@@ -14,6 +14,7 @@ import {
   type JsonValue,
   type Mode,
   type OutputType,
+  type PackName,
 } from "../src/index.js";
 
 interface MockExtension {
@@ -36,6 +37,7 @@ interface ConformanceCase {
   specRef: string;
   mode: Mode;
   execution: "document" | "batch";
+  packs?: PackName[];
   budgets?: Partial<Budgets>;
   extensions?: MockExtension[];
   query: unknown;
@@ -96,6 +98,7 @@ describe("JQT v1 Conformance Suite", () => {
           const run = () => {
             const compiled = compile(tc.query, {
               mode: tc.mode,
+              ...(tc.packs ? { packs: tc.packs } : {}),
               ...(tc.budgets ? { budgets: tc.budgets } : {}),
               extensions: buildExtensions(tc.extensions),
             });
