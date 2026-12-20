@@ -15,6 +15,7 @@ import {
   explainError,
   filterGallery,
   formatBytes,
+  formatCategoryLabel,
   type GalleryCase,
   suggestQuickFixes,
 } from "./helpers.js";
@@ -33,38 +34,41 @@ const ALL_CASES: GalleryCase[] = [
 const GALLERY_FILTERS = [
   { id: "featured", label: "Featured" },
   { id: "all", label: `All (${ALL_CASES.length})` },
-  { id: "references-paths", label: "Fields & Paths" },
-  { id: "projection", label: "Copy & Rename" },
-  { id: "query-operators", label: "Filters" },
-  { id: "missing-types-errors", label: "Missing & Types" },
-  { id: "stdlib", label: "Functions" },
-  { id: "stats-pack", label: "Stats" },
+  { id: "references-paths", label: formatCategoryLabel("references-paths") },
+  { id: "projection", label: formatCategoryLabel("projection") },
+  { id: "query-operators", label: formatCategoryLabel("query-operators") },
+  { id: "missing-types-errors", label: formatCategoryLabel("missing-types-errors") },
+  { id: "stdlib", label: formatCategoryLabel("stdlib") },
+  { id: "stats-pack", label: formatCategoryLabel("stats-pack") },
   { id: "errors", label: "Errors" },
 ];
 
 const COMPARE_SNIPPETS = [
   {
     id: "filter-mask",
-    label: "Filter, mask & margin",
+    label: "Filter, mask & profit",
     jqt: `{
   "?": {
     "&": [
-      { "dept": { "=": "DEV" } },
+      { "category": { "=": "Electronics" } },
+      { "inStock": { "=": true } },
       { "price": { "$gt": "@cost" } }
     ]
   },
   ">": {
-    "=": ["name"],
-    "email": { "$mask": { "value": "@email", "keepStart": 2, "keepEnd": 4 } },
-    "margin": { "$subtract": ["@price", "@cost"] }
+    "=": ["name", "brand", "price"],
+    "sku": { "$mask": { "value": "@sku", "keepStart": 2, "keepEnd": 2, "mask": "***" } },
+    "profit": { "$subtract": ["@price", "@cost"] }
   }
 }`,
     otherLabel: "jq",
-    other: `select(.dept == "DEV" and .price > .cost)
+    other: `select(.category == "Electronics" and .inStock and .price > .cost)
 | {
     name,
-    email: (.email[:2] + "***" + .email[-4:]),
-    margin: (.price - .cost)
+    brand,
+    price,
+    sku: (.sku[:2] + "***" + .sku[-2:]),
+    profit: (.price - .cost)
   }`,
   },
   {
@@ -342,12 +346,12 @@ function renderGallery(): void {
         tc.expected.kind === "error"
           ? `<span class="status-pill status-err">${escapeHtml(tc.expected.code)}</span>`
           : tc.expected.kind === "noMatch"
-            ? '<span class="status-pill status-warn">noMatch</span>'
-            : '<span class="status-pill status-ok">match</span>';
+            ? '<span class="status-pill status-warn">No match</span>'
+            : '<span class="status-pill status-ok">Match</span>';
       return `
         <button type="button" class="example-card" data-case-id="${escapeHtml(tc.id)}">
-          <div class="example-meta"><span>${escapeHtml(tc.category)}</span>${badge}</div>
-          <h3>${escapeHtml(tc.id)}</h3>
+          <div class="example-meta"><span>${escapeHtml(formatCategoryLabel(tc.category))}</span>${badge}</div>
+          <h3>${escapeHtml(tc.title ?? tc.id)}</h3>
           <p>${escapeHtml(tc.description)}</p>
         </button>
       `;
@@ -532,28 +536,40 @@ if (restored) {
   inputEditor.value = JSON.stringify(
     [
       {
-        first_name: "Ada",
-        last_name: "Lovelace",
-        dept: "DEV",
-        email: "ada@example.com",
+        name: "Trail Runner Pro",
+        brand: "Northpeak",
+        category: "Shoes",
+        sku: "NP-4821-BL",
         price: 120,
-        cost: 80,
+        cost: 75,
+        inStock: true,
       },
       {
-        first_name: "Alan",
-        last_name: "Turing",
-        dept: "DEV",
-        email: "alan@example.org",
-        price: 95,
-        cost: 90,
+        name: "Cloud ANC Headphones",
+        brand: "Soundleaf",
+        category: "Electronics",
+        sku: "SL-9930-BK",
+        price: 180,
+        cost: 110,
+        inStock: true,
       },
       {
-        first_name: "Sam",
-        last_name: "Sales",
-        dept: "SALES",
-        email: "sam@example.com",
-        price: 200,
-        cost: 100,
+        name: "Pocket Speaker Mini",
+        brand: "Soundleaf",
+        category: "Electronics",
+        sku: "SL-2041-GR",
+        price: 65,
+        cost: 40,
+        inStock: false,
+      },
+      {
+        name: "Cotton Throw Blanket",
+        brand: "Loom & Co",
+        category: "Home",
+        sku: "LC-1154-CR",
+        price: 55,
+        cost: 30,
+        inStock: true,
       },
     ],
     null,
@@ -563,12 +579,16 @@ if (restored) {
     {
       $version: "1.0",
       "?": {
-        "&": [{ dept: { "=": "DEV" } }, { price: { $gt: "@cost" } }],
+        "&": [
+          { category: { "=": "Electronics" } },
+          { inStock: { "=": true } },
+          { price: { $gt: "@cost" } },
+        ],
       },
       ">": {
-        "=": ["first_name", "last_name"],
-        email: { $mask: { value: "@email", keepStart: 2, keepEnd: 4, mask: "***" } },
-        margin: { $subtract: ["@price", "@cost"] },
+        "=": ["name", "brand", "price"],
+        sku: { $mask: { value: "@sku", keepStart: 2, keepEnd: 2, mask: "***" } },
+        profit: { $subtract: ["@price", "@cost"] },
       },
     },
     null,
