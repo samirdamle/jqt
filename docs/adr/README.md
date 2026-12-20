@@ -1,0 +1,13 @@
+# Architecture Decision Records (ADRs)
+
+This directory records JQT's accepted architectural and language-specification decisions.
+
+| ADR | Title | Status | Proposal refs |
+|---|---|---|---|
+| [ADR-0001](0001-references-scoping-and-path-grammar.md) | References, Scoping, and Path Grammar | Accepted | §5, §8, §10.5, §13 #1–#3 |
+| [ADR-0002](0002-projection-renaming-and-collisions.md) | Projection, Renaming, and Collision Precedence | Accepted | §4, §10.3, §13 #4–#7 |
+| [ADR-0003](0003-query-operators-and-predicates.md) | Query Operators and Embedded Predicates | Accepted | §3, §6.1, §11, §13 #8–#9 |
+| [ADR-0004](0004-missing-values-type-coercion-and-errors.md) | Missing Values, Type Coercion, and Error Policy | Accepted | §10.1–§10.4, §13 #10, #14 |
+| [ADR-0005](0005-stdlib-extensions-and-execution-model.md) | Standard Library, Extensions, and Execution Model | Accepted | §7, §10.6–§10.7, §13 #11–#13 |
+
+Source interview: [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md).

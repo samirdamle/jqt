@@ -93,10 +93,10 @@ Example:
       {
         "|": [
           { "salary": { "$gt": 100000 } },
-          { "designation": { "in": ["Lead", "Architect"] } }
+          { "designation": { "$in": ["Lead", "Architect"] } }
         ]
       },
-      { "email": { "exists": true } },
+      { "email": { "$exists": true } },
       { "status": { "!=": "INACTIVE" } }
     ]
   }
@@ -144,13 +144,13 @@ Proposed query operators:
 | `$lt` | Less than | `{ "age": { "$lt": 30 } }` |
 | `$lte` | Less than or equal | `{ "age": { "$lte": 30 } }` |
 | `~` | Pattern match | `{ "email": { "~": "example\\.com$" } }` |
-| `in` | Value is in a collection | `{ "role": { "in": ["Lead", "Architect"] } }` |
-| `exists` | Field exists | `{ "email": { "exists": true } }` |
-| `contains` | Contains a value or substring | `{ "tags": { "contains": "active" } }` |
+| `$in` | Value is in a collection | `{ "role": { "$in": ["Lead", "Architect"] } }` |
+| `$exists` | Field exists | `{ "email": { "$exists": true } }` |
+| `$contains` | Contains a value or substring | `{ "tags": { "$contains": "active" } }` |
 
-**Operator naming decision to resolve:** The root adaptation marker `>` and a greater-than comparison have different meanings in different contexts, but this overlap may be confusing. The proposed `$gt` and `$gte` names avoid that collision. The same convention is used for `$lt` and `$lte`.
+**Settled decision:** Query operators keep `=`, `!=`, and `~` as symbols and use `$` for all named operators (`$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$exists`, `$contains`). See [ADR-0003](../adr/0003-query-operators-and-predicates.md).
 
-The exact semantics of `~`, `in`, `exists`, and `contains` should be specified, including how they behave with strings, arrays, objects, missing values, and nulls.
+The exact semantics of `~`, `$in`, `$exists`, and `$contains` should be specified, including how they behave with strings, arrays, objects, missing values, and nulls.
 
 ### 3.4 Nested conditions
 
@@ -425,15 +425,15 @@ Examples:
 
 ```json
 {
-  "$if": [
-    { "condition": { "@age": { "$gte": 18 } } },
-    "Adult",
-    "Minor"
-  ]
+  "$if": {
+    "when": { "@age": { "$gte": 18 } },
+    "then": "Adult",
+    "else": "Minor"
+  }
 }
 ```
 
-The precise syntax for embedding query predicates inside expressions remains to be finalized. The example illustrates the intended capability, not a settled grammar.
+Expression operators reuse the `?` predicate grammar with named-object arguments. See [ADR-0003](../adr/0003-query-operators-and-predicates.md).
 
 **Arithmetic:**
 
@@ -775,9 +775,9 @@ If mutation-like behavior is needed during construction, define it as an operati
 | Less than | `$lt` | Numeric/date comparison |
 | Less/equal | `$lte` | Inclusive comparison |
 | Pattern | `~` | Pattern matching |
-| Membership | `in` | Membership test |
-| Existence | `exists` | Property existence |
-| Containment | `contains` | Contains test |
+| Membership | `$in` | Membership test |
+| Existence | `$exists` | Property existence |
+| Containment | `$contains` | Contains test |
 
 Note that `=` has two proposed uses: field projection within the `>` adaptation section and equality within query conditions. Their context-specific meanings must be formally defined.
 
@@ -813,24 +813,27 @@ The current direction can be summarized as follows.
 
 ---
 
-## 13. Open design questions before finalizing the specification
+## 13. Design decisions (settled)
 
-These are not settled by the current proposal and should be resolved deliberately.
+All 14 initial design questions (plus §10.2 type coercion) were settled on 2026-12-19 and recorded in topic-grouped ADRs. See the [interview log](../interviews/2026-12-19-section-13-design-interview.md) and [ADR index](../adr/README.md).
 
-1. **Reference parsing:** Are all strings beginning with `@` references, or is there another explicit reference representation?
-2. **Current context:** What do `@`, `@@`, and `@field` mean inside nested array operations?
-3. **Path grammar:** What is the escaping convention for property names containing dots and brackets?
-4. **Projection:** Does copying `profile.id` produce `{ "profile": { "id": ... } }`, or a flattened output key?
-5. **Renaming:** Is the `=` object form definitively source-path → destination-path?
-6. **Copy-all:** Does `"=": true` copy the complete source object, including all nested values?
-7. **Collision precedence:** What happens when copied and explicitly computed fields target the same output path?
-8. **Query operators:** Should comparison operators use symbols, names, or `$`-prefixed names? The current recommendation is `$gt`, `$gte`, `$lt`, and `$lte`.
-9. **Expression predicates:** How are query conditions reused inside `$if`, `$filter`, and other functions?
-10. **Missing values:** When does a missing reference cause omission, null, a fallback, or an error?
-11. **Lodash compatibility:** Which Lodash functions are included, and where should JQT deliberately differ?
-12. **Custom functions:** How are application-defined functions registered, validated, versioned, and sandboxed?
-13. **Execution scope:** Does the language operate on individual objects, arrays, streams, or all three?
-14. **Error policy:** Is strict failure the default, and can users opt into lenient behavior?
+| # | Area | Decision | ADR |
+|---|---|---|---|
+| 1 | Reference parsing | All strings starting with `@` are references; use `{"$literal": "..."}` only (no backslash escape) | [ADR-0001](../adr/0001-references-scoping-and-path-grammar.md) |
+| 2 | Current context | `@` = current item, `@field` = current field, `@alias.field` = `as` binding, `@@` = root | [ADR-0001](../adr/0001-references-scoping-and-path-grammar.md) |
+| 3 | Path grammar | Dot, index, wildcard, and quoted bracket keys (`["a.b"]`) with JSON escaping (RFC 9535 subset) | [ADR-0001](../adr/0001-references-scoping-and-path-grammar.md) |
+| 4 | Projection | Preserve nested structure for copied paths (`"profile.id"` -> `{"profile": {"id": ...}}`) | [ADR-0002](../adr/0002-projection-renaming-and-collisions.md) |
+| 5 | Renaming | `=` object form maps source path -> destination path | [ADR-0002](../adr/0002-projection-renaming-and-collisions.md) |
+| 6 | Copy-all | `"=": true` deep-copies the source immutably; sibling keys in `>` may override | [ADR-0002](../adr/0002-projection-renaming-and-collisions.md) |
+| 7 | Collision precedence | Explicit `>` fields override `=`; duplicate targets inside `=` fail static validation | [ADR-0002](../adr/0002-projection-renaming-and-collisions.md) |
+| 8 | Query operators | Symbols `=`, `!=`, `~` plus `$`-prefixed names (`$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$exists`, `$contains`) | [ADR-0003](../adr/0003-query-operators-and-predicates.md) |
+| 9 | Expression predicates | Reuse `?` predicate AST with named-object args (`when`/`then`/`else`, `input`/`as`/`where`) | [ADR-0003](../adr/0003-query-operators-and-predicates.md) |
+| 10 | Missing values | Distinct `MISSING` sentinel; omit on `=` copy; preserve `null`; `$exists: false` only for missing; `$coalesce` skips missing and `null` | [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md) |
+| 11 | Lodash compatibility | Curated JSON-pure v1 allowlist (`Core` + `Standard`); diverge from JS quirks; conformance-tested | [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md) |
+| 12 | Custom functions | Namespaced host registry (`$ext.<ns>.<fn>`) with schema, version, purity flag, and budgets; no built-in overrides | [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md) |
+| 13 | Execution scope | Pure per-document core; array batch and streaming adapters on top; array ops inside documents | [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md) |
+| 14 | Error policy | Strict fail-fast default with structured errors; explicit opt-in `mode: "lenient"` | [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md) |
+| §10.2 | Type coercion | Strict types; lexical string compare; explicit conversions (`$date`, `$number`, `$string`, `$boolean`) | [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md) |
 
 ---
 
