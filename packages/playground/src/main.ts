@@ -16,6 +16,7 @@ import {
   filterGallery,
   formatBytes,
   formatCategoryLabel,
+  formatShortLabel,
   type GalleryCase,
   suggestQuickFixes,
 } from "./helpers.js";
@@ -119,6 +120,8 @@ let mode: Mode = "strict";
 let execution: "document" | "batch" = "batch";
 let activeTab: "output" | "trace" | "validator" = "output";
 let activeGalleryFilter = "featured";
+let activePickerFilter = "featured";
+let activeCaseId: string | null = null;
 let activeCompareId = COMPARE_SNIPPETS[0]?.id ?? "filter-mask";
 let activeStdlibCat = "All";
 let requestSeq = 0;
@@ -314,14 +317,73 @@ function syncSegmentButtons(): void {
   });
 }
 
-function loadCase(tc: GalleryCase): void {
+function syncActiveCaseHighlight(): void {
+  document.querySelectorAll<HTMLButtonElement>(".compact-tile").forEach((tile) => {
+    const isActive = activeCaseId !== null && tile.dataset.caseId === activeCaseId;
+    tile.classList.toggle("active", isActive);
+    tile.setAttribute("aria-pressed", String(isActive));
+  });
+  document.querySelectorAll<HTMLButtonElement>(".example-card").forEach((card) => {
+    const isActive = activeCaseId !== null && card.dataset.caseId === activeCaseId;
+    card.classList.toggle("active", isActive);
+    card.setAttribute("aria-pressed", String(isActive));
+  });
+}
+
+function renderCompactPicker(): void {
+  const filterRow = document.getElementById("pg-filters") as HTMLFieldSetElement;
+  filterRow.innerHTML = GALLERY_FILTERS.map(
+    (f) =>
+      `<button type="button" class="chip${f.id === activePickerFilter ? " active" : ""}" data-pg-filter="${f.id}">${escapeHtml(f.label)}</button>`,
+  ).join("");
+  filterRow.querySelectorAll<HTMLButtonElement>(".chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activePickerFilter = btn.dataset.pgFilter ?? "featured";
+      renderCompactPicker();
+    });
+  });
+
+  const filtered = filterGallery(ALL_CASES, activePickerFilter);
+  const tileRow = document.getElementById("pg-tiles") as HTMLFieldSetElement;
+  tileRow.innerHTML = filtered
+    .map((tc) => {
+      const isActive = activeCaseId !== null && tc.id === activeCaseId;
+      return `<button type="button" class="compact-tile${isActive ? " active" : ""}" data-case-id="${escapeHtml(tc.id)}" aria-pressed="${isActive}">${escapeHtml(formatShortLabel(tc))}</button>`;
+    })
+    .join("");
+  tileRow.querySelectorAll<HTMLButtonElement>(".compact-tile").forEach((tile) => {
+    tile.addEventListener("click", () => {
+      const tc = ALL_CASES.find((c) => c.id === tile.dataset.caseId);
+      if (tc) loadCase(tc, false);
+    });
+  });
+}
+
+function loadCase(tc: GalleryCase, scrollToPlayground = true): void {
   inputEditor.value = JSON.stringify(tc.input, null, 2);
   queryEditor.value = JSON.stringify(tc.query, null, 2);
   mode = tc.mode;
   execution = tc.execution;
+  activeCaseId = tc.id;
+
+  const visibleInPicker = filterGallery(ALL_CASES, activePickerFilter).some((c) => c.id === tc.id);
+  if (!visibleInPicker) {
+    activePickerFilter = tc.category;
+    renderCompactPicker();
+  }
+
   syncSegmentButtons();
+  syncActiveCaseHighlight();
   runEvaluation();
-  document.getElementById("playground")?.scrollIntoView({ behavior: "smooth" });
+
+  if (scrollToPlayground) {
+    document.getElementById("playground")?.scrollIntoView({ behavior: "smooth" });
+  } else {
+    const activeTile = document.querySelector<HTMLButtonElement>(
+      `.compact-tile[data-case-id="${CSS.escape(tc.id)}"]`,
+    );
+    activeTile?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
 }
 
 function renderGallery(): void {
@@ -348,8 +410,9 @@ function renderGallery(): void {
           : tc.expected.kind === "noMatch"
             ? '<span class="status-pill status-warn">No match</span>'
             : '<span class="status-pill status-ok">Match</span>';
+      const isActive = activeCaseId !== null && tc.id === activeCaseId;
       return `
-        <button type="button" class="example-card" data-case-id="${escapeHtml(tc.id)}">
+        <button type="button" class="example-card${isActive ? " active" : ""}" data-case-id="${escapeHtml(tc.id)}" aria-pressed="${isActive}">
           <div class="example-meta"><span>${escapeHtml(formatCategoryLabel(tc.category))}</span>${badge}</div>
           <h3>${escapeHtml(tc.title ?? tc.id)}</h3>
           ${tc.summary ? `<p>${escapeHtml(tc.summary)}</p>` : ""}
@@ -520,8 +583,20 @@ document.getElementById("export-btn")?.addEventListener("click", async () => {
   }
 });
 
-inputEditor.addEventListener("input", scheduleEval);
-queryEditor.addEventListener("input", scheduleEval);
+inputEditor.addEventListener("input", () => {
+  if (activeCaseId !== null) {
+    activeCaseId = null;
+    syncActiveCaseHighlight();
+  }
+  scheduleEval();
+});
+queryEditor.addEventListener("input", () => {
+  if (activeCaseId !== null) {
+    activeCaseId = null;
+    syncActiveCaseHighlight();
+  }
+  scheduleEval();
+});
 document.getElementById("gallery-search")?.addEventListener("input", renderGallery);
 document.getElementById("stdlib-search")?.addEventListener("input", renderStdlib);
 
@@ -598,6 +673,7 @@ if (restored) {
 
 initTheme();
 syncSegmentButtons();
+renderCompactPicker();
 renderGallery();
 renderCompare();
 renderStdlib();
