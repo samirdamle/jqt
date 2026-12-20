@@ -1,0 +1,22 @@
+{
+  "name": "@jqt/core",
+  "version": "0.1.0",
+  "description": "Declarative, JSON-native query and transformation language engine (JQT v1)",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "re2js": "2.11.0"
+  }
+}

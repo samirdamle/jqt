@@ -1,0 +1,187 @@
+import type { ParsedPath } from "./path.js";
+import type { CompiledRegex } from "./regex.js";
+import type { Budgets, JsonObject, JsonValue, Mode, RuntimeValue } from "./values.js";
+
+export type ComparisonOp =
+  | "="
+  | "!="
+  | "~"
+  | "$gt"
+  | "$gte"
+  | "$lt"
+  | "$lte"
+  | "$in"
+  | "$exists"
+  | "$contains"
+  | "$some"
+  | "$every"
+  | "$none";
+
+export type ComparisonRhsAst =
+  | { readonly kind: "literal"; readonly value: JsonValue; readonly regex?: CompiledRegex }
+  | { readonly kind: "ref"; readonly path: ParsedPath };
+
+export interface ComparisonEntryAst {
+  readonly op: ComparisonOp;
+  readonly errPath: string;
+  readonly rhs:
+    | ComparisonRhsAst
+    | { readonly kind: "quantifier"; readonly as: string; readonly where: QueryAst };
+}
+
+export type QueryAst =
+  | { readonly kind: "and"; readonly items: readonly QueryAst[]; readonly errPath: string }
+  | { readonly kind: "or"; readonly items: readonly QueryAst[]; readonly errPath: string }
+  | { readonly kind: "not"; readonly item: QueryAst; readonly errPath: string }
+  | {
+      readonly kind: "fields";
+      readonly clauses: readonly {
+        readonly path: ParsedPath;
+        readonly comparisons: readonly ComparisonEntryAst[];
+        readonly errPath: string;
+      }[];
+      readonly errPath: string;
+    };
+
+export type ExprAst =
+  | { readonly kind: "literal"; readonly value: JsonValue; readonly errPath: string }
+  | { readonly kind: "ref"; readonly path: ParsedPath; readonly errPath: string }
+  | { readonly kind: "array"; readonly items: readonly ExprAst[]; readonly errPath: string }
+  | {
+      readonly kind: "object";
+      readonly entries: readonly { readonly key: string; readonly value: ExprAst }[];
+      readonly errPath: string;
+    }
+  | {
+      readonly kind: "if";
+      readonly when: QueryAst;
+      readonly thenExpr: ExprAst;
+      readonly elseExpr: ExprAst | undefined;
+      readonly errPath: string;
+    }
+  | {
+      readonly kind: "map";
+      readonly input: ExprAst;
+      readonly as: string;
+      readonly value: ExprAst;
+      readonly errPath: string;
+    }
+  | {
+      readonly kind: "filter";
+      readonly input: ExprAst;
+      readonly as: string;
+      readonly where: QueryAst;
+      readonly errPath: string;
+    }
+  | {
+      readonly kind: "reduce";
+      readonly input: ExprAst;
+      readonly as: string;
+      readonly acc: string;
+      readonly initial: ExprAst;
+      readonly value: ExprAst;
+      readonly errPath: string;
+    }
+  | {
+      readonly kind: "call";
+      readonly name: string;
+      readonly arg: ExprAst;
+      readonly errPath: string;
+    }
+  | {
+      readonly kind: "byCall";
+      readonly name: "$groupBy" | "$keyBy" | "$countBy" | "$uniqBy" | "$sortBy" | "$orderBy";
+      readonly input: ExprAst;
+      readonly as: string;
+      readonly key: ExprAst;
+      readonly direction: ExprAst | undefined;
+      readonly errPath: string;
+    }
+  | {
+      readonly kind: "find";
+      readonly input: ExprAst;
+      readonly as: string;
+      readonly where: QueryAst;
+      readonly errPath: string;
+    };
+
+export type ProjectionAst =
+  | { readonly kind: "none" }
+  | { readonly kind: "all" }
+  | { readonly kind: "pick"; readonly paths: readonly ParsedPath[] }
+  | {
+      readonly kind: "rename";
+      readonly mappings: readonly { readonly from: ParsedPath; readonly to: ParsedPath }[];
+    };
+
+export interface AdaptationAst {
+  readonly projection: ProjectionAst;
+  readonly entries: readonly { readonly key: string; readonly value: ExprAst }[];
+  readonly errPath: string;
+}
+
+export interface CompiledQuery {
+  readonly version: "1.0";
+  readonly mode: Mode;
+  readonly budgets: Budgets;
+  readonly query: QueryAst | undefined;
+  readonly adaptation: AdaptationAst | undefined;
+  readonly extensions: ExtensionRegistry;
+}
+
+export type OutputType = "null" | "boolean" | "number" | "string" | "array" | "object" | "any";
+
+export interface ExtensionDescriptor {
+  readonly name: string;
+  readonly version: string;
+  readonly inputSchema: JsonObject;
+  readonly outputType: OutputType;
+  readonly pure?: boolean;
+  readonly deterministic?: boolean;
+  readonly handler: (arg: RuntimeValue) => unknown;
+}
+
+export interface ExtensionRegistry {
+  register(descriptor: ExtensionDescriptor): void;
+  get(name: string): ExtensionDescriptor | undefined;
+  has(name: string): boolean;
+  list(): readonly ExtensionDescriptor[];
+}
+
+export interface JqtOptions {
+  readonly mode?: Mode;
+  readonly budgets?: Partial<Budgets>;
+  readonly extensions?: ExtensionRegistry;
+}
+
+export interface ClauseTrace {
+  readonly path: string;
+  readonly op: string;
+  readonly passed: boolean;
+}
+
+export interface EvalTelemetry {
+  readonly steps: number;
+  readonly elapsedMs: number;
+  readonly outputBytes: number;
+}
+
+export type ProvenanceKind = "copy" | "rename" | "override" | "explicit";
+
+export type EvalResult =
+  | {
+      readonly kind: "match";
+      readonly output: JsonValue;
+      readonly telemetry: EvalTelemetry;
+      readonly trace?: readonly ClauseTrace[];
+      readonly provenance?: Readonly<Record<string, ProvenanceKind>>;
+    }
+  | {
+      readonly kind: "noMatch";
+      readonly telemetry: EvalTelemetry;
+      readonly trace?: readonly ClauseTrace[];
+    };
+
+export interface EvalOptions {
+  readonly trace?: boolean;
+}
