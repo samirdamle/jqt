@@ -1,0 +1,213 @@
+# JQT v1 Specification — Operators, Semantics, and Error Registry
+
+- **Status:** Draft (PR for [#4](https://github.com/samirdamle/jqt/issues/4))
+- **Normative keywords:** `MUST`, `MUST NOT`, `SHOULD`, `MAY` follow RFC 2119.
+- **Authoritative ADRs:** [ADR-0003](../adr/0003-query-operators-and-predicates.md), [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md), [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md)
+- **Companion spec:** [`01-grammar-and-paths.md`](01-grammar-and-paths.md)
+
+---
+
+## 1. Value Domain
+
+Every runtime value in JQT v1 belongs to one of 7 disjoint kinds:
+
+1. `MISSING` (internal sentinel; never serialized directly into JSON output)
+2. `null`
+3. `boolean` (`true`, `false`)
+4. `number` (finite IEEE-754 double only; `NaN`, `Infinity`, and `-Infinity` are forbidden)
+5. `string` (Unicode scalar sequence)
+6. `array` (ordered sequence of JSON values)
+7. `object` (unordered map from string keys to JSON values; own keys only, no prototype chain)
+
+**Invariant:** `MISSING`, `null`, and `false` are strictly distinct in all contexts. Implementations `MUST NOT` use host-language truthiness.
+
+---
+
+## 2. Equality Operators (`=` and `!=`)
+
+### 2.1 Deep structural equality (`deepEqual(a, b)`)
+- **Different JSON types:** `false` (no implicit coercion: `"100" != 100`, `false != 0`, `false != ""`, `null != false`).
+- **`null`:** `deepEqual(null, null) === true`.
+- **`boolean`:** same boolean value.
+- **`number`:** finite IEEE-754 numeric equality (`-0` equals `+0`, `1` equals `1.0`). Non-finite numbers raise `INVALID_NUMBER`.
+- **`string`:** identical sequence of Unicode code points (case-sensitive, no implicit Unicode normalization).
+- **`array`:** same length and `deepEqual(a[i], b[i])` for every index `i` (order matters).
+- **`object`:** identical own-key sets and `deepEqual(a[k], b[k])` for every key `k` (key order does not matter).
+
+### 2.2 Evaluation table
+
+| LHS | RHS | `=` (`strict` / `lenient`) | `!=` (`strict` / `lenient`) |
+|---|---|---|---|
+| `MISSING` | any JSON value (including `null`) | `false` / `false` | `false` / `false` |
+| `null` | `null` | `true` / `true` | `false` / `false` |
+| `null` | non-`null` JSON value | `false` / `false` | `true` / `true` |
+| same type | same type | `deepEqual(LHS, RHS)` | `!deepEqual(LHS, RHS)` |
+| different non-`MISSING` types | different type | `false` / `false` | `true` / `true` |
+
+Note: `{"x": {"=": null}}` matches explicit `null` only. `{"x": {"!=": "ACTIVE"}}` does **not** match documents where `x` is `MISSING`. Use `{"|": [{"x": {"$exists": false}}, {"x": {"!=": "ACTIVE"}}]}` when missing should also match.
+
+---
+
+## 3. Ordering Operators (`$gt`, `$gte`, `$lt`, `$lte`)
+
+Ordering comparisons are defined strictly for:
+- **`number` vs. `number`:** standard numeric order (`-0 === +0`).
+- **`string` vs. `string`:** lexical order by Unicode code point (UTF-8 byte order; normalized ISO-8601 dates such as `"2002-01-01"` compare chronologically).
+
+### Evaluation table
+
+| LHS | RHS | `strict` | `lenient` |
+|---|---|---|---|
+| `MISSING` | any JSON value | `false` | `false` |
+| `number` | `number` | numeric compare | numeric compare |
+| `string` | `string` | code-point lexical compare | code-point lexical compare |
+| `null` | any JSON value | `false` | `false` |
+| `boolean` / `array` / `object` | any JSON value | `TYPE_ERROR` (`eval`) | `false` |
+| `number` | `string` (or vice versa) | `TYPE_ERROR` (`eval`) | `false` |
+| non-`MISSING` | `null` | `false` | `false` |
+
+**Decision locked (closes ADR-0004 follow-up):** Mismatched non-`MISSING`, non-`null` types (such as `number` vs. `string`, or ordering booleans/arrays/objects) raise `TYPE_ERROR` in `strict` mode and return `false` in `lenient` mode.
+
+Rationale:
+- `MISSING` and explicit `null` occur normally in sparse JSON records, so they evaluate to `false` without halting queries.
+- Comparing `"42"` with `18` or `true` with `false` indicates a schema/data-type defect. Failing loudly in `strict` mode catches pipeline corruption early (ADR-0004).
+
+---
+
+## 4. Pattern Match Operator (`~`)
+
+### Normative rules
+1. **Regex flavor:** Implementations `MUST` support the linear-time **RE2-compatible subset** (no backreferences, no lookahead/lookbehind) with Unicode code-point matching. This guarantees immunity to catastrophic backtracking (ReDoS).
+2. **Match mode:** Unanchored **substring/partial match** by default, case-sensitive. Authors anchor explicitly with `^` and `$` (for example `"example\\.com$"`).
+3. **Pattern validation:** A literal RHS that is not a valid string raises `SCHEMA_ERROR` (`validate`). An invalid regex pattern raises `INVALID_REGEX` (`validate` for static literal patterns, `eval` for dynamically constructed patterns).
+4. **Execution limit:** Regex matching still counts against the evaluator's step/timeout budget (`BUDGET_EXCEEDED`).
+
+### Evaluation table
+
+| LHS | RHS | `strict` | `lenient` |
+|---|---|---|---|
+| `MISSING` | valid pattern string | `false` | `false` |
+| `null` | valid pattern string | `false` | `false` |
+| `string` | valid pattern string | regex match (`true`/`false`) | regex match (`true`/`false`) |
+| `number` / `boolean` / `array` / `object` | valid pattern string | `TYPE_ERROR` (`eval`) | `false` |
+| any non-`MISSING` | invalid pattern | `INVALID_REGEX` | `false` |
+| any | non-string RHS | `SCHEMA_ERROR` (`validate`) | `SCHEMA_ERROR` (`validate`) |
+
+---
+
+## 5. Membership Operator (`$in`)
+
+Checks whether `LHS` matches any element of array `RHS` using `deepEqual`.
+
+| LHS | RHS | `strict` | `lenient` |
+|---|---|---|---|
+| `MISSING` | valid array | `false` | `false` |
+| any JSON value (incl. `null`) | `[]` | `false` | `false` |
+| any JSON value (incl. `null`) | non-empty array | `true` iff any `deepEqual(LHS, el)` | `true` iff any `deepEqual(LHS, el)` |
+| any | non-array literal RHS | `SCHEMA_ERROR` (`validate`) | `SCHEMA_ERROR` (`validate`) |
+
+Note: `{"x": {"$in": [null, "N/A"]}}` matches explicit `null` and `"N/A"`, and does **not** match `MISSING`.
+
+---
+
+## 6. Existence Operator (`$exists`)
+
+Checks presence vs. `MISSING` only.
+
+| LHS | RHS | `strict` / `lenient` |
+|---|---|---|
+| `MISSING` | `true` | `false` |
+| `MISSING` | `false` | `true` |
+| `null` / `false` / `0` / `""` / `[]` / `{}` / any JSON value | `true` | `true` |
+| any JSON value (incl. `null`, `false`) | `false` | `false` |
+| any | non-boolean RHS | `SCHEMA_ERROR` (`validate`) |
+
+---
+
+## 7. Containment Operator (`$contains`)
+
+| LHS | RHS | `strict` | `lenient` |
+|---|---|---|---|
+| `MISSING` | any JSON value | `false` | `false` |
+| `null` | any JSON value | `false` | `false` |
+| `string` | `string` | case-sensitive substring (`true`/`false`) | case-sensitive substring (`true`/`false`) |
+| `string` | non-string | `TYPE_ERROR` (`eval`) | `false` |
+| `array` | any JSON value (incl. `null`) | `true` iff any `deepEqual(el, RHS)` | `true` iff any `deepEqual(el, RHS)` |
+| `object` | `string` | `true` iff `LHS` has own key `RHS` (no prototype lookup) | `true` iff `LHS` has own key `RHS` |
+| `object` | non-string | `TYPE_ERROR` (`eval`) | `false` |
+| `number` / `boolean` | any JSON value | `TYPE_ERROR` (`eval`) | `false` |
+
+Note: `""` is contained in every string (`"abc" $contains ""` is `true`).
+
+---
+
+## 8. Boolean Composition (`&`, `|`, `!`)
+
+1. **`&` (AND):** Evaluates operands **left to right** and **short-circuits** on the first `false`. Returns `true` only if every operand evaluates to `true`.
+2. **`|` (OR):** Evaluates operands **left to right** and **short-circuits** on the first `true`. Returns `false` only if every operand evaluates to `false`.
+3. **`!` (NOT):** Evaluates its operand and negates `true` ↔ `false`.
+4. **Error propagation:** In `strict` mode, if an evaluated operand raises an error, `&`, `|`, and `!` propagate that error immediately. `!` **never** converts an error into `true`.
+5. **Multiple entries in `ImplicitAnd` / `ComparisonObj`:** Evaluated left to right with the same short-circuit semantics as `&`.
+
+Short-circuit guarantee example (safe in `strict` mode even when `age` is a string if guarded by an earlier condition, or when checking `$exists` before downstream comparisons).
+
+---
+
+## 9. Adaptation & Expression Semantics Summary
+
+1. **Missing field in object output:** If an explicit output expression in `>` or `ObjectExpr` evaluates to `MISSING`, that key is omitted from the output object (ADR-0004).
+2. **Missing value inside arrays:** Inside literal `ArrayExpr` (`[a, b]`), an element evaluating to `MISSING` is omitted (consistent with RFC 9535 nodelist behavior).
+3. **`$coalesce`:** Evaluates arguments left to right (short-circuiting on the first value that is neither `MISSING` nor `null`). Returns `MISSING` if every argument is `MISSING` or `null`. Full signature and edge cases are specified in `03-stdlib-v1.md` ([#5](https://github.com/samirdamle/jqt/issues/5)).
+4. **`$if`:** Evaluates `when` strictly as a `Query` predicate. Evaluates **only** the selected branch (`then` when `true`; `else` when `false`, or `MISSING` if `else` is omitted). Short-circuit evaluation ensures unchosen branches do not throw errors or consume step budget.
+5. **Number safety:** Arithmetic producing `NaN`, `Infinity`, or `-Infinity` raises `INVALID_NUMBER` (`strict`) or returns `MISSING` (`lenient`). Division by zero raises `DIVISION_BY_ZERO` (`strict`) or returns `MISSING` (`lenient`).
+
+---
+
+## 10. Canonical Error Registry
+
+Every error is a JSON-serializable object:
+
+```json
+{
+  "code": "TYPE_ERROR",
+  "phase": "eval",
+  "path": "$.?.age.$gte",
+  "message": "Cannot compare number and string with $gte"
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `code` | string | Stable machine-readable identifier from the registry below |
+| `phase` | `"parse" \| "validate" \| "eval"` | Lifecycle stage where the failure occurred |
+| `path` | string | Path inside the JQT query (or document path during `eval`) |
+| `message` | string | Concise, actionable human-readable description |
+
+### Complete v1 error code registry
+
+| Code | Phase(s) | Trigger | `strict` | `lenient` |
+|---|---|---|---|---|
+| `PARSE_ERROR` | `parse`, `validate` | Malformed JSON, invalid `as` identifier, reserved `as` name | Error | Error |
+| `INVALID_PATH` | `parse`, `validate` | Malformed reference/projection path, bad escape, negative index, wildcard/index in destination | Error | Error |
+| `FORBIDDEN_KEY` | `validate`, `eval` | Prototype-pollution key (`__proto__`, `constructor`, `prototype`) | Error | Error |
+| `SCHEMA_ERROR` | `validate` | Top-level `{}` or unknown keys, invalid `=` shape, mixed `$` and non-`$` keys, invalid arg structure or literal operator operand type | Error | Error |
+| `INVALID_OPERATOR` | `validate` | Bare `in`/`exists`/`contains`, unknown `$` query operator, empty `&`/`|` array | Error | Error |
+| `COLLISION_ERROR` | `validate` | Duplicate path in `=` array, duplicate or prefix-overlapping destination in `=` map | Error | Error |
+| `SHADOWED_BINDING` | `validate` | Nested `as` redeclares an active enclosing binding | Error | Error |
+| `UNKNOWN_FUNCTION` | `validate` | Unrecognized `$` function or unregistered `$ext.<ns>.<fn>` | Error | Error |
+| `ARITY_ERROR` | `validate`, `eval` | Wrong argument count or missing required named arg for a `$` function | Error | Error |
+| `INVALID_REGEX` | `validate`, `eval` | Invalid or non-RE2-compatible regex pattern in `~` | Error | `false` (`eval` only) |
+| `INVALID_NUMBER` | `eval` | Non-finite number (`NaN`, `Infinity`, `-Infinity`) in input, comparison, or output | Error | `MISSING` |
+| `DIVISION_BY_ZERO` | `eval` | Numeric division or modulo by `0` | Error | `MISSING` |
+| `TYPE_ERROR` | `eval` | Incompatible operand type (ordering mismatch, non-string regex LHS, `$contains` on number/bool, `[*]` on non-array, strict stdlib arg mismatch) | Error | `false` (predicates) / `MISSING` (expressions) |
+| `BUDGET_EXCEEDED` | `eval` | Recursion depth, step count, regex/eval timeout, or output size exceeded | Error | Error |
+| `EXTENSION_ERROR` | `eval` | Unhandled failure raised by a registered `$ext.<ns>.<fn>` handler | Error | Error |
+
+**Invariant:** Static errors (`parse` and `validate`), security errors (`FORBIDDEN_KEY`), resource errors (`BUDGET_EXCEEDED`), and unhandled host extension errors (`EXTENSION_ERROR`) `MUST` always fail even in `lenient` mode.
+
+---
+
+## 11. `strict` vs. `lenient` Summary
+
+- **`strict` (default):** Fail fast with structured errors on type defects, invalid dynamic regexes, division by zero, and missing operands passed to strict functions. Sparse `MISSING` and explicit `null` follow their documented non-error rules in §2–§7.
+- **`lenient` (explicit opt-in):** Never coerces types and never bypasses static validation, `FORBIDDEN_KEY`, `BUDGET_EXCEEDED`, or `EXTENSION_ERROR`. Returns `false` for runtime predicate errors and `MISSING` for runtime expression errors.
