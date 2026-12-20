@@ -8,8 +8,10 @@ import {
   filterGallery,
   formatBytes,
   formatCategoryLabel,
+  formatShortLabel,
   type GalleryCase,
   MAX_SHARE_HASH_LENGTH,
+  SHORT_LABELS,
   suggestQuickFixes,
 } from "../src/helpers.js";
 
@@ -129,6 +131,14 @@ describe("playground helpers", () => {
     expect(formatCategoryLabel("stats-pack")).toBe("Stats");
     expect(formatCategoryLabel("missing-types-errors")).toBe("Missing & Types");
     expect(formatCategoryLabel("unknown-cat")).toBe("unknown-cat");
+
+    expect(formatShortLabel({ id: "ref-lexical-as-and-root", title: "Long title" })).toBe(
+      "Looping",
+    );
+    expect(formatShortLabel({ id: "ref-literal-at-string-and-object" })).toBe("Escape @");
+    expect(formatShortLabel({ id: "custom-id", title: "Fallback title" })).toBe("Fallback title");
+    expect(formatShortLabel({ id: "custom-id" })).toBe("custom-id");
+    expect(Object.keys(SHORT_LABELS)).toHaveLength(66);
 
     const exported = JSON.parse(
       buildConformanceCase(

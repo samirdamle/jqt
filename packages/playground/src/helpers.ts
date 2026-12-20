@@ -141,6 +141,85 @@ export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   "extensions-budgets": "Extensions & Limits",
 };
 
+export const SHORT_LABELS: Readonly<Record<string, string>> = {
+  "ref-dot-and-index": "Nested fields",
+  "ref-literal-at-string-and-object": "Escape @",
+  "ref-quoted-bracket-keys": "Special keys",
+  "ref-nested-wildcard-flatten": "Flatten lists",
+  "ref-lexical-as-and-root": "Looping",
+  "ref-shadowed-binding-error": "Duplicate loop name",
+  "ref-invalid-negative-index": "No negative index",
+  "ref-forbidden-proto-key": "Block __proto__",
+  "ref-forbidden-proto-key-lenient": "__proto__ (lenient)",
+
+  "proj-nested-path-preserves-shape": "Keep shape",
+  "proj-rename-source-to-dest": "Rename fields",
+  "proj-copy-all-with-override": "Copy all, change one",
+  "proj-deep-override-replaces-key": "Replace object",
+  "proj-collision-duplicate-dest-error": "Duplicate output",
+  "proj-collision-prefix-overlap-error": "Overlapping paths",
+  "proj-empty-adaptation-valid": "Empty output",
+  "proj-empty-document-error": "Empty query",
+
+  "query-logical-and-or-not": "Combine filters",
+  "query-no-match-sentinel": "No match",
+  "query-batch-filter-and-adapt": "Filter list",
+  "query-regex-match-and-invalid": "Pattern match",
+  "query-regex-invalid-pattern-error": "Bad pattern",
+  "query-contains-string-array-object": "Contains check",
+  "query-embedded-if-and-filter": "Filter in $if",
+  "query-bare-in-rejected": "Require $ prefix",
+  "query-empty-and-rejected": "Empty AND",
+  "query-field-to-field-rhs": "Compare fields",
+  "query-literal-at-string-rhs": "Filter literal @",
+  "query-array-quantifiers": "Some / every / none",
+  "query-unsupported-version-error": "Bad $version",
+
+  "missing-not-equal-to-null": "Missing vs null",
+  "exists-distinguishes-missing-null-false": "Field exists",
+  "missing-expression-omitted": "Skip missing",
+  "strict-no-type-coercion-eq": "No type mixing",
+  "strict-mismatched-ordering-error": "Strict type check",
+  "lenient-mismatched-ordering-false": "Lenient compare",
+  "not-does-not-swallow-error": "Error inside NOT",
+  "short-circuit-avoids-error": "AND short-circuit",
+
+  "stdlib-coalesce-skips-missing-and-null": "First non-null",
+  "stdlib-compact-preserves-falsy": "Remove empty",
+  "stdlib-set-immutable": "Update copy",
+  "stdlib-merge-replaces-arrays": "Merge objects",
+  "stdlib-mask-short-string-safety": "Mask short text",
+  "stdlib-date-normalizes-utc": "UTC dates",
+  "stdlib-reduce-sum-and-empty": "Sum list",
+  "stdlib-mean-empty-missing": "Mean (empty)",
+  "stdlib-number-rejects-nan-string": "Reject NaN text",
+  "stdlib-uniq-deep-equal": "Remove duplicates",
+  "stdlib-arithmetic-ops": "Math ops",
+  "stdlib-divide-by-zero-strict": "Divide by 0 (strict)",
+  "stdlib-divide-by-zero-lenient": "Divide by 0 (lenient)",
+
+  "ext-namespaced-call-succeeds": "Custom $ext",
+  "ext-unregistered-error": "Unknown $ext",
+  "ext-handler-throw-lenient-still-fails": "$ext error",
+  "ext-invalid-return-nan-error": "$ext returns NaN",
+  "budget-max-steps-exceeded": "Max steps",
+  "budget-max-output-bytes-exceeded": "Max output size",
+
+  "stats-opt-in-required": "Stats opt-in",
+  "stats-median-and-mode-ties": "Median & mode",
+  "stats-percentile-quantile-iqr-range": "Percentiles & IQR",
+  "stats-variance-stddev-sample-vs-pop": "Variance & std dev",
+  "stats-cov-corr-zscore": "Correlation & z-score",
+  "stats-describe-summary": "Stats summary",
+  "stats-empty-and-zero-var-return-missing": "Empty stats",
+  "stats-percentile-out-of-range-error": "Percentile > 100",
+  "stats-cov-length-mismatch-error": "Unequal lists",
+};
+
+export function formatShortLabel(tc: Pick<GalleryCase, "id" | "title">): string {
+  return SHORT_LABELS[tc.id] ?? tc.title ?? tc.id;
+}
+
 export function formatCategoryLabel(category: string): string {
   return CATEGORY_LABELS[category] ?? category;
 }
