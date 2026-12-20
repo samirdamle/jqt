@@ -313,7 +313,9 @@ function syncSegmentButtons(): void {
     btn.classList.toggle("active", btn.dataset.mode === mode);
   });
   document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tab === activeTab);
+    const isActive = btn.dataset.tab === activeTab;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", String(isActive));
   });
 }
 
