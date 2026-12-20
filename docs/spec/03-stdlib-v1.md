@@ -9,7 +9,7 @@
 
 ## 1. Global Function Rules
 
-1. **Categories:** Built-in functions belong to **`Core`** (17 language primitives) or **`Standard`** (25 curated Lodash-inspired utilities). Host extensions use **`Extensions`** (`$ext.<namespace>.<name>`).
+1. **Categories:** Built-in functions belong to **`Core`** (17 language primitives) or **`Standard`** (31 curated Lodash-inspired utilities and arithmetic helpers). Host extensions use **`Extensions`** (`$ext.<namespace>.<name>`). Machine-readable manifest: [`stdlib-v1.json`](stdlib-v1.json).
 2. **Purity and determinism:** Every `Core` and `Standard` function `MUST` be pure and deterministic. Source inputs `MUST NOT` be mutated.
 3. **JSON domain only:** Functions accept and return only the 7 value kinds defined in [`02-operators-and-semantics.md`](02-operators-and-semantics.md) §1 (`MISSING`, `null`, `boolean`, finite `number`, `string`, `array`, `object`). No `undefined`, `NaN`, `Infinity`, functions, symbols, or prototype-chain lookups are allowed.
 4. **Error mode contract:** Unless noted otherwise in a function entry, runtime type/input errors raise the listed error code in `strict` mode and return `MISSING` in `lenient` mode. Static errors (`SCHEMA_ERROR`, `ARITY_ERROR`, `INVALID_PATH`, `SHADOWED_BINDING`, `FORBIDDEN_KEY`, `UNKNOWN_FUNCTION`) and resource/host errors (`BUDGET_EXCEEDED`, `EXTENSION_ERROR`) always fail in both modes.
@@ -123,7 +123,7 @@
 
 ---
 
-## 3. `Standard` Functions (25 — Curated Lodash-Inspired Allowlist)
+## 3. `Standard` Functions (31 — Curated Allowlist & Arithmetic)
 
 ### 3.1 Strings (4)
 
@@ -134,11 +134,17 @@
 | `$substring` | `{ value, start, end? }` | `string` | Code-point slice `[start, end)`. Non-negative ints only (negative index → `TYPE_ERROR`). Out-of-bounds `end` clamps to length. |
 | `$replace` | `{ value, search, replace, all? }` | `string` | **Literal substring** replacement (`all` defaults to `false`). No regex injection risk. Non-string args → `TYPE_ERROR`. |
 
-### 3.2 Numbers (5)
+### 3.2 Numbers (11)
 
 | Function | Parameter form | Return | Edge cases & Lodash deviations |
 |---|---|---|---|
-| `$add` | `number[]` (min 2) | `number` | Exact left-to-right sum; non-finite overflow → `INVALID_NUMBER`. Empty/1-item → `ARITY_ERROR`. |
+| `$add` | `number[]` (min 2) | `number` | Left-to-right sum; non-finite overflow → `INVALID_NUMBER`. Empty/1-item → `ARITY_ERROR`. |
+| `$subtract` | `[number, number]` | `number` | Returns `a - b`; non-finite overflow → `INVALID_NUMBER`. Wrong length → `ARITY_ERROR`. |
+| `$multiply` | `number[]` (min 2) | `number` | Left-to-right product; non-finite overflow → `INVALID_NUMBER`. Empty/1-item → `ARITY_ERROR`. |
+| `$divide` | `[number, number]` | `number` | Returns `a / b`. `b === 0` → `DIVISION_BY_ZERO` (`strict`) / `MISSING` (`lenient`). Overflow → `INVALID_NUMBER`. |
+| `$modulo` | `[number, number]` | `number` | Returns remainder `a % b`. `b === 0` → `DIVISION_BY_ZERO` (`strict`) / `MISSING` (`lenient`). |
+| `$abs` | `number` | `number` | Returns absolute value (`-0` → `0`). Non-number / `MISSING` → `TYPE_ERROR`. |
+| `$round` | `{ value, precision? }` | `number` | Half-away-from-zero decimal rounding (`precision` default `0`, non-negative integer). Non-finite → `INVALID_NUMBER`. |
 | `$sum` | `number[]` | `number` | Returns `0` for `[]`. Non-number elements → `TYPE_ERROR`. (Lodash `_.sum` concatenates strings on mixed types; JQT rejects them.) |
 | `$mean` | `number[]` | `number \| MISSING` | Returns `MISSING` for `[]` (Lodash returns `NaN`, forbidden in JQT). Non-number elements → `TYPE_ERROR`. |
 | `$min` | `number[] \| string[]` | `number \| string \| MISSING` | Returns `MISSING` for `[]`. Homogeneous finite numbers or code-point strings only; mixed types → `TYPE_ERROR`. |

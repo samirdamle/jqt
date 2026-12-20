@@ -12,18 +12,20 @@
 A JQT v1 document `MUST` be a JSON object containing `?`, `>`, or both.
 
 ```ebnf
-Document       ::= "{" TopMember ("," TopMember)* "}"   (* at least one of "?" or ">" *)
+Document       ::= "{" VersionMember? TopMember ("," TopMember)* "}"   (* at least one of "?" or ">" *)
+VersionMember  ::= '"$version"' ":" '"1.0"'
 TopMember      ::= QueryMember | AdaptMember
 QueryMember    ::= '"?"' ":" Query
 AdaptMember    ::= '">"' ":" Adaptation
 ```
 
 ### Normative rules
-1. Unknown top-level keys `MUST` be rejected with `SCHEMA_ERROR` (`phase: "validate"`).
-2. An empty document `{}` `MUST` be rejected with `SCHEMA_ERROR` (`phase: "validate"`).
-3. Omitting `?` matches every input document.
-4. Omitting `>` returns matched documents unchanged (immutable deep copy).
-5. When both `?` and `>` are present, the evaluator runs `?` first. If `?` returns `false`, `>` `MUST NOT` execute and evaluation returns the non-match sentinel (see [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md)).
+1. Optional top-level `"$version"` defaults to `"1.0"` when omitted. Unsupported version values `MUST` raise `SCHEMA_ERROR` (`phase: "validate"`). Media type: `application/jqt+json` ([ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md)).
+2. Unknown top-level keys `MUST` be rejected with `SCHEMA_ERROR` (`phase: "validate"`).
+3. An empty document `{}` or version-only `{"$version": "1.0"}` `MUST` be rejected with `SCHEMA_ERROR` (`phase: "validate"`).
+4. Omitting `?` matches every input document.
+5. Omitting `>` returns matched documents unchanged (immutable deep copy).
+6. When both `?` and `>` are present, the evaluator runs `?` first. If `?` returns `false`, `>` `MUST NOT` execute and evaluation returns the non-match sentinel (see [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md)).
 
 ---
 
@@ -42,16 +44,22 @@ ImplicitAnd    ::= "{" FieldCond ("," FieldCond)* "}"              (* min 1 entr
 FieldCond      ::= PathKey ":" ComparisonObj
 
 ComparisonObj  ::= "{" CompEntry ("," CompEntry)* "}"              (* min 1 entry *)
-CompEntry      ::= '"="' ":" JsonValue
-                 | '"!="' ":" JsonValue
-                 | '"~"' ":" String
-                 | '"$gt"' ":" JsonValue
-                 | '"$gte"' ":" JsonValue
-                 | '"$lt"' ":" JsonValue
-                 | '"$lte"' ":" JsonValue
-                 | '"$in"' ":" Array
+CompEntry      ::= '"="' ":" CompRhs
+                 | '"!="' ":" CompRhs
+                 | '"~"' ":" (String | Reference | LiteralExpr)
+                 | '"$gt"' ":" CompRhs
+                 | '"$gte"' ":" CompRhs
+                 | '"$lt"' ":" CompRhs
+                 | '"$lte"' ":" CompRhs
+                 | '"$in"' ":" (Array | Reference | LiteralExpr)
                  | '"$exists"' ":" Boolean
-                 | '"$contains"' ":" JsonValue
+                 | '"$contains"' ":" CompRhs
+                 | '"$some"' ":" QuantifierObj
+                 | '"$every"' ":" QuantifierObj
+                 | '"$none"' ":" QuantifierObj
+
+CompRhs        ::= LiteralJsonValue | Reference | LiteralExpr
+QuantifierObj  ::= "{" '"as"' ":" Identifier "," '"where"' ":" ExprQuery "}"
 ```
 
 ### Normative rules
@@ -63,8 +71,10 @@ CompEntry      ::= '"="' ":" JsonValue
 6. In top-level `?`, a `PathKey` is a source path without a required leading `@` (for example `"dept"` or `"profile.id"`). Inside expression predicates (`$if.when`, `$filter.where`), a `PathKey` `MUST` be a valid reference starting with `@` (for example `"@age"` or `"@order.amount"`).
 7. A `PathKey` `MUST` parse under the path grammar in §4 (without the leading `@` when in top-level `?`, or with the leading `@` when in expression predicates).
 8. Comparison operator keys starting with `$` outside the allowed set `MUST` raise `INVALID_OPERATOR`.
-9. `$exists` requires a boolean value (`true` or `false`); `$in` requires a JSON array; `~` requires a JSON string. Violations raise `SCHEMA_ERROR` or `TYPE_ERROR` (`phase: "validate"`).
-10. Full operator evaluation semantics live in `docs/spec/02-operators-and-semantics.md` ([#4](https://github.com/samirdamle/jqt/issues/4)).
+9. `$exists` requires a boolean value (`true` or `false`); `$in` requires a JSON array or `@` reference; `~` requires a JSON string or `@` reference. Violations raise `SCHEMA_ERROR` or `TYPE_ERROR`.
+10. Comparison RHS values starting with `@` are parsed as references (field-to-field comparison). Wrap literal strings starting with `@` in `{"$literal": "@..."}` ([ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md)).
+11. `$some`, `$every`, and `$none` take `{"as": <Identifier>, "where": <ExprQuery>}` and obey lexical non-shadowing rules (§5).
+12. Full operator evaluation semantics live in `docs/spec/02-operators-and-semantics.md` ([#4](https://github.com/samirdamle/jqt/issues/4)).
 
 ---
 
