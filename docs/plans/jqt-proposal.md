@@ -834,6 +834,7 @@ All 14 initial design questions (plus §10.2 type coercion) were settled on 2026
 | 13 | Execution scope | Pure per-document core; array batch and streaming adapters on top; array ops inside documents | [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md) |
 | 14 | Error policy | Strict fail-fast default with structured errors; explicit opt-in `mode: "lenient"` | [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md) |
 | §10.2 | Type coercion | Strict types; lexical string compare; explicit conversions (`$date`, `$number`, `$string`, `$boolean`) | [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md) |
+| Typed contracts | JQT Shapes (`$in`/`$out`) | Optional minimal JSON shapes lowering to Draft 2020-12 JSON Schema; inference + `compile()` options first; warn on unknown `$in` paths, `CONTRACT_ERROR` on `$out` mismatches, warnings in `diagnostics[]` | [ADR-0010](../adr/0010-typed-contracts-and-shapes.md) |
 
 ---
 
