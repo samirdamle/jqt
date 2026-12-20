@@ -1,0 +1,210 @@
+import type { Mode, StructuredError } from "@jqt/core";
+
+export interface PlaygroundState {
+  readonly input: string;
+  readonly query: string;
+  readonly mode: Mode;
+  readonly execution: "document" | "batch";
+}
+
+export interface QuickFix {
+  readonly label: string;
+  readonly updatedQuery: string;
+}
+
+export interface GalleryCase {
+  readonly id: string;
+  readonly description: string;
+  readonly category: string;
+  readonly specRef: string;
+  readonly mode: Mode;
+  readonly execution: "document" | "batch";
+  readonly galleryFeatured?: boolean;
+  readonly query: unknown;
+  readonly input: unknown;
+  readonly expected:
+    | { readonly kind: "match"; readonly output: unknown }
+    | { readonly kind: "noMatch" }
+    | { readonly kind: "error"; readonly code: string; readonly phase: string };
+}
+
+export const MAX_SHARE_HASH_LENGTH = 16_000;
+
+export function explainError(err: StructuredError): string {
+  switch (err.code) {
+    case "PARSE_ERROR":
+      return "Check your JSON syntax or binding identifier (letters, digits, underscores only).";
+    case "INVALID_PATH":
+      return 'Paths use dot notation, [0] indexes, [*] wildcards, or ["quoted.keys"] without leading zeros or negative indexes.';
+    case "FORBIDDEN_KEY":
+      return 'Keys "__proto__", "constructor", and "prototype" are blocked to prevent prototype pollution.';
+    case "SCHEMA_ERROR":
+      return 'Top-level queries need "?" and/or ">", optional "$version": "1.0", and valid operator object shapes.';
+    case "INVALID_OPERATOR":
+      return "Use $-prefixed query operators ($in, $exists, $contains, $gt, $gte, $lt, $lte, $some, $every, $none) and non-empty & / | arrays.";
+    case "COLLISION_ERROR":
+      return 'Two projection entries in "=" write to the same or overlapping destination path.';
+    case "SHADOWED_BINDING":
+      return "Rename the nested `as` or `acc` binding so it does not reuse an active outer name.";
+    case "UNKNOWN_FUNCTION":
+      return "Check the function name in the Stdlib Reference below or register host extensions under $ext.<ns>.<name>.";
+    case "ARITY_ERROR":
+      return "Supply all required named arguments or the minimum number of array items for this function.";
+    case "INVALID_REGEX":
+      return "Use the linear-time RE2 subset (no backreferences or lookaround) and close all character classes.";
+    case "INVALID_NUMBER":
+      return "JQT allows finite JSON numbers only (no NaN or Infinity).";
+    case "DIVISION_BY_ZERO":
+      return "Guard the divisor with $if or switch mode to lenient to omit invalid results.";
+    case "TYPE_ERROR":
+      return "Operand types do not match strict mode rules. Cast explicitly with $number, $string, $boolean, or $date.";
+    case "BUDGET_EXCEEDED":
+      return "The query hit a safety budget (maxSteps, maxDepth, maxTimeoutMs, or maxOutputBytes).";
+    case "EXTENSION_ERROR":
+      return "Host extension threw an error or returned a non-JSON value.";
+  }
+}
+
+export function suggestQuickFixes(queryText: string, err: StructuredError): QuickFix[] {
+  const fixes: QuickFix[] = [];
+
+  if (err.code === "INVALID_OPERATOR") {
+    for (const bare of ["in", "exists", "contains"] as const) {
+      const needle = `"${bare}"`;
+      if (queryText.includes(needle) && err.message.includes(`"${bare}"`)) {
+        fixes.push({
+          label: `Replace "${bare}" with "$${bare}"`,
+          updatedQuery: queryText.replaceAll(`"${bare}"`, `"$${bare}"`),
+        });
+      }
+    }
+  }
+
+  if (err.code === "INVALID_PATH" && err.message.includes("start with")) {
+    const match = /"(@[^"]+)"/.exec(err.message);
+    if (match?.[1]) {
+      const raw = match[1];
+      fixes.push({
+        label: `Escape "${raw}" with $literal`,
+        updatedQuery: queryText.replace(JSON.stringify(raw), JSON.stringify({ $literal: raw })),
+      });
+    }
+  }
+
+  if (err.code === "SCHEMA_ERROR" && queryText.trim() === "{}") {
+    fixes.push({
+      label: 'Insert starter {"=": true} query',
+      updatedQuery: JSON.stringify({ ">": { "=": true } }, null, 2),
+    });
+  }
+
+  if (err.code === "SCHEMA_ERROR" && err.path === "$.$version") {
+    fixes.push({
+      label: 'Set "$version" to "1.0"',
+      updatedQuery: queryText.replace(/"\$version"\s*:\s*"[^"]*"/, '"$version": "1.0"'),
+    });
+  }
+
+  return fixes;
+}
+
+export function buildConformanceCase(
+  state: PlaygroundState,
+  expected:
+    | { readonly kind: "match"; readonly output: unknown }
+    | { readonly kind: "noMatch" }
+    | { readonly kind: "error"; readonly code: string; readonly phase: string },
+): string {
+  const payload = {
+    id: "playground-case",
+    description: "Exported from JQT Playground",
+    category: "stdlib",
+    specRef: "playground-export",
+    mode: state.mode,
+    execution: state.execution,
+    query: JSON.parse(state.query),
+    input: JSON.parse(state.input),
+    expected,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function filterGallery(
+  cases: readonly GalleryCase[],
+  filter: string,
+  search = "",
+): GalleryCase[] {
+  const needle = search.trim().toLowerCase();
+  return cases.filter((tc) => {
+    if (filter === "featured" && !tc.galleryFeatured) return false;
+    if (filter === "errors" && tc.expected.kind !== "error") return false;
+    if (filter !== "all" && filter !== "featured" && filter !== "errors") {
+      if (tc.category !== filter) return false;
+    }
+    if (needle.length === 0) return true;
+    return (
+      tc.id.toLowerCase().includes(needle) ||
+      tc.description.toLowerCase().includes(needle) ||
+      tc.category.toLowerCase().includes(needle)
+    );
+  });
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+function base64UrlToBytes(encoded: string): Uint8Array {
+  const padded = encoded
+    .replaceAll("-", "+")
+    .replaceAll("_", "/")
+    .padEnd(Math.ceil(encoded.length / 4) * 4, "=");
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export function encodeStateHash(state: PlaygroundState): string | null {
+  const json = JSON.stringify(state);
+  const bytes = new TextEncoder().encode(json);
+  const hash = `#jqt=${bytesToBase64Url(bytes)}`;
+  return hash.length <= MAX_SHARE_HASH_LENGTH ? hash : null;
+}
+
+export function decodeStateHash(hash: string): PlaygroundState | null {
+  if (!hash.startsWith("#jqt=")) return null;
+  if (hash.length > MAX_SHARE_HASH_LENGTH) return null;
+  try {
+    const raw = base64UrlToBytes(hash.slice(5));
+    const parsed = JSON.parse(new TextDecoder().decode(raw)) as Partial<PlaygroundState>;
+    if (
+      typeof parsed.input !== "string" ||
+      typeof parsed.query !== "string" ||
+      (parsed.mode !== "strict" && parsed.mode !== "lenient") ||
+      (parsed.execution !== "document" && parsed.execution !== "batch")
+    ) {
+      return null;
+    }
+    return {
+      input: parsed.input,
+      query: parsed.query,
+      mode: parsed.mode,
+      execution: parsed.execution,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}

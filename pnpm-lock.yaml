@@ -194,6 +194,16 @@ importers:
         specifier: 2.11.0
         version: 2.11.0
 
+  packages/playground:
+    dependencies:
+      '@jqt/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      vite:
+        specifier: 8.4.4
+        version: 8.4.4(@types/node@26.6.12)
+
 packages:
 
   '@babel/helper-string-parser@7.29.20':
