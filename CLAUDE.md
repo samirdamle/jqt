@@ -1,0 +1,41 @@
+@AGENTS.md
+
+# Claude Code notes for JQT
+
+`AGENTS.md` (imported above) is the source of truth for design invariants and workflow. This file adds a map of the implementation, the commands, and known doc drift. Keep it short and keep it in sync.
+
+## Mental model in one paragraph
+
+A JQT document is a JSON object with `?` (a predicate that picks which documents match) and/or `>` (a template that builds the output). Strings starting with `@` are references (`@` current item, `@@` root, `@alias` an `as` binding). Keys starting with `$` are functions (one `$` key per object). `{"$literal": x}` is the only escape. Evaluation is per document: if `?` is false the result is `noMatch`, otherwise `>` runs. Batch and stream modes are thin wrappers around that. `MISSING` is a sentinel separate from `null` and `false`: missing values are dropped from outputs and make comparisons false. Strict mode (the default) throws structured errors `{code, phase, path, message}`. Lenient mode is opt-in.
+
+## Repository map
+
+| Path | What it holds |
+|---|---|
+| `docs/plans/jqt-proposal.md` | Original vision; §13 holds the decision table |
+| `docs/adr/0001`–`0009` | Accepted decisions (0006 playground, 0007 TS tooling, 0008 v1 hardening and compile API, 0009 `$stats` pack) |
+| `docs/spec/01`–`04` + `*.json` | Normative grammar, truth tables, stdlib (17 Core + 31 Standard = 48), stats pack (12); JSON Schema and machine-readable manifests |
+| `conformance/cases/*.json` | 66 language-agnostic cases (57 core + 9 stats); also feed the playground gallery |
+| `packages/core/src` | Engine, zero Lodash. `path.ts` path parser/evaluator → `compiler.ts` parse+validate into a frozen AST (`types.ts`) → `evaluator.ts` (`evaluate`, `evaluateMany`, `evaluateStream`, `createJqtTransformStream`). Also `stdlib.ts` (built-ins + extension registry), `packs/stats.ts`, `values.ts` (`MISSING`, `deepEqual`, safe keys), `budget.ts` (steps/depth/timeout/output size), `regex.ts` (re2js), `errors.ts` (`JqtError`) |
+| `packages/cli` | `jqt` CLI: `-q`/`-f` query, `-i` input, `--batch`, `--ndjson`, `--validate-only`, `--packs`; exit codes 0 match / 1 noMatch / 2 error |
+| `packages/playground` | Vite site for GitHub Pages; evaluation runs in a Web Worker; `helpers.ts` holds the testable logic (error explanations, quick fixes, URL-hash state, case export) |
+| `benchmarks/` | Comparisons against jq, jsonata, jmespath (separate lockfile) |
+
+## Commands
+
+- `pnpm install --frozen-lockfile`
+- `pnpm check`: Biome lint, build, `tsc` typecheck, then Vitest with V8 coverage (80% gate on lines, branches, functions, statements)
+- `pnpm test`: runs the conformance runner, engine unit tests, fast-check fuzz tests, stats tests, CLI tests, and playground helper tests
+- CI (`.github/workflows/ci.yml`) also validates `docs/spec/*.json` and `conformance/cases/*.json` with Python `jsonschema`
+- `develop` is the integration branch; PRs target `develop`/`main`
+
+## Change checklist
+
+When semantics change, update all of these together: the ADR, `docs/spec/*.md`, `jqt-v1.schema.json`, `stdlib-v1.json` / `pack-stats-v1.json`, `conformance/cases`, the engine, and proposal §13.
+
+## Known doc drift (as of 2026-12-20)
+
+- Proposal §13 lists decisions only through ADR-0005. ADR-0006 to ADR-0009 are not reflected there.
+- `README.md` names ADR-0001–0008; ADR-0009 and the `$stats` pack are missing.
+- `conformance/README.md` does not list `07-pack-stats.json`, and its quality rules mention ADRs 0001–0005 only.
+- Spec headers in `docs/spec/01`–`03` still say "Draft".
