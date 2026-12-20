@@ -22,12 +22,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Lint and format check (Biome)
         run: pnpm lint
+      - name: Build packages
+        run: pnpm build
       - name: Typecheck
         run: pnpm typecheck
       - name: Test with >=80% coverage
         run: pnpm test:coverage
-      - name: Build packages
-        run: pnpm build
       - name: Validate JSON Schemas and conformance fixtures
         run: |
           python3 -m pip install --quiet jsonschema
