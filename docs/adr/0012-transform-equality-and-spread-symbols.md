@@ -86,11 +86,32 @@ Replaces ADR-0011 §5. An object in expression position is classified in this or
 
 Producing a literal output key named `"?"`, `"="`, `":"` or `"..."` requires `$object` or `$literal`.
 
-### 5. Unchanged
+### 5. Symbolic comparison operators as aliases
 
-`?`, `:`, `@`, `@@`, `$`, `$literal`, `&`, `|`, `!`, `!=`, `~`, the `$`-named comparison operators, every function, and all semantics other than the symbols above.
+With `>` no longer the transform, comparison objects accept symbolic spellings alongside the named operators. Each pair is the same operator:
 
-### 6. Errors, budgets and typed contracts
+| Symbolic | Named | Meaning |
+|---|---|---|
+| `">"` | `"$gt"` | greater than |
+| `">="` | `"$gte"` | greater than or equal |
+| `"<"` | `"$lt"` | less than |
+| `"<="` | `"$lte"` | less than or equal |
+
+```json
+{ "?": { "age": { ">=": 18, "<": 65 }, "status": { "!=": "INACTIVE" } } }
+```
+
+1. Both spellings are valid everywhere a comparison is allowed and `MUST` behave identically: same truth tables (spec `02` §3), same `strict` / `lenient` behavior, same step cost, same right-hand-side rules (literal, `@` reference or `$literal`).
+2. As with any comparison object, several entries are ANDed, whichever spelling each uses. `{ ">": 1, "$gt": 1 }` is redundant but valid.
+3. Error `path` values name the key as the author wrote it.
+4. ADR-0010 flow narrowing for ordering comparisons covers both spellings.
+5. Only these four operators gain aliases. Equality stays `==` / `!=` (no `$eq` / `$ne`), and `$in`, `$exists`, `$contains`, `$some`, `$every` and `$none` keep their named form only.
+
+### 6. Unchanged
+
+`?`, `:`, `@`, `@@`, `$`, `$literal`, `&`, `|`, `!`, `!=`, `~`, the named comparison operators, every function, and all semantics other than the symbols above.
+
+### 7. Errors, budgets and typed contracts
 
 - **No new error codes.**
 - **Budgets:** step accounting (ADR-0008) is unchanged.
@@ -124,7 +145,7 @@ The README example becomes:
 ## Points for the reviewer to confirm
 
 1. **`...` in any object literal (Decision §3).** This matches JavaScript, where spread works in any object literal, and removes the special rule about where projection is allowed. The narrower alternative is to allow `...` only directly inside the object under `=`.
-2. **Symbolic comparison operators.** With `>` no longer the transform, `>`, `>=`, `<` and `<=` are free to use as comparison keys beside `==` and `!=`. The choice is between replacing `$gt` / `$gte` / `$lt` / `$lte` with symbols, adding symbols as aliases, or keeping the named operators. Until decided, `">"`, `">="`, `"<"` and `"<="` as comparison keys raise `INVALID_OPERATOR`.
+2. **House style for the two comparison spellings (Decision §5).** Both spellings are valid, but the spec, examples, playground gallery and any tool that generates JQT (formatters, LLM prompts, translators) should pick one so that documentation reads consistently. Proposed: the symbolic form, matching `==` and `!=`.
 
 ## Alternatives Considered
 
@@ -132,6 +153,7 @@ The README example becomes:
 - **`<` for copy ("pull from the input"):** Rejected because it also reads as "less than" and would block `<` as a comparison operator.
 - **`+` for copy:** Rejected because it suggests arithmetic.
 - **`*` for copy:** Rejected because `[*]` is already the path wildcard.
+- **Symbols only, replacing `$gt` / `$gte` / `$lt` / `$lte`:** One spelling per operator would keep implementations, tests and generated queries uniform. Rejected by the reviewer in favor of accepting both, so that existing named-operator queries keep working and authors can choose.
 - **`===` or `$eq` for equality:** `===` adds nothing, since JQT never coerces types (ADR-0004). `$eq` is longer and breaks the symbolic `==` / `!=` pair.
 
 ## Consequences
@@ -139,8 +161,9 @@ The README example becomes:
 - **Positive:**
   - Each symbol has one meaning: `=` assigns the output, `==` compares, `...` copies.
   - Matches the assignment, equality and spread conventions of mainstream languages.
-  - Frees `>` and `<` for possible comparison operators.
+  - Ordering comparisons can read like code (`">="`), while queries using `$gte` keep working.
 - **Negative / tradeoffs:**
+  - Two spellings for four operators: every implementation and the conformance suite must cover both, and queries may mix styles.
   - Breaking change for nearly every existing query, including every conformance case and gallery example. It must land before v1.0 is published.
   - Output keys literally named `"="` or `"..."` now require `$object` or `$literal`.
 - **Follow-up (when accepted), kept in sync per the change checklist:**
@@ -148,6 +171,6 @@ The README example becomes:
   - `docs/spec/02-operators-and-semantics.md`: `==` in §2 and all examples.
   - `docs/spec/03-stdlib-v1.md`, `docs/spec/04-pack-stats-v1.md`: examples.
   - `docs/spec/jqt-v1.schema.json`: `"="` root, `"=="` comparison key, `"..."` in object literals.
-  - `conformance/cases`: rewrite every case; add cases for `"="` and `">"` rejected as comparison and root keys respectively, `...` inside loops, and literal `"="` / `"..."` keys via `$object`.
+  - `conformance/cases`: rewrite every case; add cases for `"="` rejected as a comparison key, `">"` rejected as the root key, each symbolic comparison matching its named twin (including `strict` / `lenient` type errors and `@` right-hand sides), `...` inside loops, and literal `"="` / `"..."` keys via `$object`.
   - `@jqt/core`: compiler and error messages; `@jqt/cli` examples; `@jqt/playground` gallery and quick-fixes (`>` → `=`, comparison `=` → `==`).
   - `README.md`, `benchmarks/`, typed-contracts plan docs, `docs/plans/jqt-proposal.md` §2–§4, §11, §13.
