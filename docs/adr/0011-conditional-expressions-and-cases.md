@@ -47,7 +47,7 @@ Rules:
 1. `":"` without `"?"` is unreachable and `MUST` raise `SCHEMA_ERROR` (`validate`).
 2. Only the selected branch is evaluated (short-circuit), matching today's `$if`. Unchosen branches neither raise errors nor consume steps.
 3. A conditional introduces no binding and does not change the current item.
-4. `{ "?": Q }` returns the current item, **not** a boolean, so that a nested conditional and a top-level document behave identically. A boolean is written `{ "?": Q, "=": true, ":": false }`.
+4. `{ "?": Q }` returns the current item, **not** a boolean, so that a nested conditional and a top-level document behave identically. A boolean is written `{ "?": Q, "=": true, ":": false }`. (Confirmed by the reviewer on 2026-12-26.)
 5. `MISSING` follows ADR-0004 unchanged: it is omitted from objects and arrays and skipped by `$coalesce`.
 
 ### 2. Top-level documents accept `":"`
@@ -137,10 +137,6 @@ Inference rules carry over from `$if`:
 - Without `":"` (or a `$cases` without a default), the result is optional (`?`). Assigning it to a required `$out` key raises `CONTRACT_ERROR`.
 - `$cases` infers the join of all branch types.
 - The ADR-0010 flow narrowing from `?` to the transform applies to nested conditionals the same way it applies at the top level.
-
-## Points for the reviewer to confirm
-
-1. **`{ "?": Q }` returns the current item rather than a boolean (Decision §1, rule 4).** This keeps nested and top-level behavior identical, at the cost of a longer boolean form.
 
 ## Alternatives Considered
 
