@@ -1,6 +1,6 @@
 # ADR-0011: Conditional Expressions with `?` / `=` / `:` and `$cases`
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-26, via PR #42)
 - **Date:** 2026-12-20 (revised 2026-12-26 to use the symbols of [ADR-0012](0012-transform-equality-and-spread-symbols.md); the first draft used `>` for the transform and `=` for projection)
 - **Supersedes (in part):** [ADR-0003](0003-query-operators-and-predicates.md) §2 (the `$if` form of embedded predicates)
 - **Related ADRs:** [ADR-0001](0001-references-scoping-and-path-grammar.md), [ADR-0002](0002-projection-renaming-and-collisions.md), [ADR-0004](0004-missing-values-type-coercion-and-errors.md), [ADR-0005](0005-stdlib-extensions-and-execution-model.md), [ADR-0010](0010-typed-contracts-and-shapes.md), [ADR-0012](0012-transform-equality-and-spread-symbols.md)
@@ -157,7 +157,7 @@ Inference rules carry over from `$if`:
 - **Negative / tradeoffs:**
   - Breaking change for `$if` and for output keys literally named `"?"`, `"="` or `":"`.
   - `{?, =, :}` is terser but less self-explanatory to newcomers than `$if`.
-- **Follow-up (when accepted), kept in sync per the change checklist:**
+- **Follow-up, kept in sync per the change checklist:**
   - `docs/spec/01-grammar-and-paths.md`: document grammar, `Query` path rule, `Expression` grammar, discrimination rules.
   - `docs/spec/02-operators-and-semantics.md`: §10 adaptation semantics.
   - `docs/spec/03-stdlib-v1.md`, `stdlib-v1.json`: remove `$if`, add `$cases`.
