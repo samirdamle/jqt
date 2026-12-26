@@ -97,8 +97,14 @@ With `>` no longer the transform, comparison objects accept symbolic spellings a
 | `"<"` | `"$lt"` | less than |
 | `"<="` | `"$lte"` | less than or equal |
 
+The same query in each spelling:
+
 ```json
 { "?": { "age": { ">=": 18, "<": 65 }, "status": { "!=": "INACTIVE" } } }
+```
+
+```json
+{ "?": { "age": { "$gte": 18, "$lt": 65 }, "status": { "!=": "INACTIVE" } } }
 ```
 
 1. Both spellings are valid everywhere a comparison is allowed and `MUST` behave identically: same truth tables (spec `02` §3), same `strict` / `lenient` behavior, same step cost, same right-hand-side rules (literal, `@` reference or `$literal`).
@@ -106,6 +112,8 @@ With `>` no longer the transform, comparison objects accept symbolic spellings a
 3. Error `path` values name the key as the author wrote it.
 4. ADR-0010 flow narrowing for ordering comparisons covers both spellings.
 5. Only these four operators gain aliases. Equality stays `==` / `!=` (no `$eq` / `$ne`), and `$in`, `$exists`, `$contains`, `$some`, `$every` and `$none` keep their named form only.
+6. **Documentation shows both spellings.** Wherever the spec, README, playground gallery or other examples teach an ordering comparison, they show the symbolic and named forms side by side, as above, so readers know both are valid and equivalent. The operator reference tables list both spellings in one row.
+7. Tools that rewrite queries, such as formatters, `MUST` preserve the spelling the author used.
 
 ### 6. Unchanged
 
@@ -145,7 +153,6 @@ The README example becomes:
 ## Points for the reviewer to confirm
 
 1. **`...` in any object literal (Decision §3).** This matches JavaScript, where spread works in any object literal, and removes the special rule about where projection is allowed. The narrower alternative is to allow `...` only directly inside the object under `=`.
-2. **House style for the two comparison spellings (Decision §5).** Both spellings are valid, but the spec, examples, playground gallery and any tool that generates JQT (formatters, LLM prompts, translators) should pick one so that documentation reads consistently. Proposed: the symbolic form, matching `==` and `!=`.
 
 ## Alternatives Considered
 
@@ -173,4 +180,5 @@ The README example becomes:
   - `docs/spec/jqt-v1.schema.json`: `"="` root, `"=="` comparison key, `"..."` in object literals.
   - `conformance/cases`: rewrite every case; add cases for `"="` rejected as a comparison key, `">"` rejected as the root key, each symbolic comparison matching its named twin (including `strict` / `lenient` type errors and `@` right-hand sides), `...` inside loops, and literal `"="` / `"..."` keys via `$object`.
   - `@jqt/core`: compiler and error messages; `@jqt/cli` examples; `@jqt/playground` gallery and quick-fixes (`>` → `=`, comparison `=` → `==`).
+  - Docs and examples: show both comparison spellings side by side (Decision §5, rule 6) in the spec operator tables, `README.md`, and the playground gallery.
   - `README.md`, `benchmarks/`, typed-contracts plan docs, `docs/plans/jqt-proposal.md` §2–§4, §11, §13.
