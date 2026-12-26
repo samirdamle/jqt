@@ -4,7 +4,7 @@
   "mediaType": "application/jqt+json",
   "functions": [
     { "name": "$literal", "category": "Core", "group": "special", "paramForm": "any", "returns": "any", "pure": true, "deterministic": true },
-    { "name": "$if", "category": "Core", "group": "control", "paramForm": "object", "requiredArgs": ["when", "then"], "optionalArgs": ["else"], "returns": "any|MISSING", "pure": true, "deterministic": true },
+    { "name": "$cases", "category": "Core", "group": "control", "paramForm": "array", "minItems": 1, "returns": "any|MISSING", "pure": true, "deterministic": true },
     { "name": "$coalesce", "category": "Core", "group": "control", "paramForm": "array", "minItems": 1, "returns": "any|MISSING", "pure": true, "deterministic": true },
     { "name": "$get", "category": "Core", "group": "access", "paramForm": "object", "requiredArgs": ["input", "path"], "optionalArgs": ["default"], "returns": "any|MISSING", "pure": true, "deterministic": true },
     { "name": "$has", "category": "Core", "group": "access", "paramForm": "object", "requiredArgs": ["input", "path"], "returns": "boolean", "pure": true, "deterministic": true },

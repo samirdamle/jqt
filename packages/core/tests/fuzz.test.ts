@@ -61,8 +61,8 @@ describe("JQT property-based fuzz & invariant tests", () => {
   it("never mutates deeply frozen input objects", () => {
     const query = compile(
       {
-        ">": {
-          "=": true,
+        "=": {
+          "...": true,
           updated: { $set: { input: "@meta", path: "tag", value: "new" } },
           merged: { $merge: ["@meta", { extra: true }] },
           sorted: { $sortBy: { input: "@nums", as: "n", key: "@n" } },
@@ -92,9 +92,9 @@ describe("JQT property-based fuzz & invariant tests", () => {
     fc.assert(
       fc.property(forbiddenArb, modeArb, (key, mode) => {
         const queries = [
-          { ">": { bad: `@["${key}"]` } },
-          { ">": { [key]: "x" } },
-          { "?": { [`a["${key}"]`]: { "=": 1 } } },
+          { "=": { bad: `@["${key}"]` } },
+          { "=": { [key]: "x" } },
+          { "?": { [`a["${key}"]`]: { "==": 1 } } },
         ];
         for (const q of queries) {
           try {
@@ -123,7 +123,7 @@ describe("JQT property-based fuzz & invariant tests", () => {
   it("satisfies $stats mathematical invariants on random finite arrays", () => {
     const q = compile(
       {
-        ">": {
+        "=": {
           min: { $min: "@xs" },
           max: { $max: "@xs" },
           med: { "$stats.median": "@xs" },
@@ -168,7 +168,7 @@ describe("JQT property-based fuzz & invariant tests", () => {
 
   it("satisfies collection invariants ($sortBy length/order, $uniq dedupe, $compact preserves falsy)", () => {
     const q = compile({
-      ">": {
+      "=": {
         sorted: { $sortBy: { input: "@xs", as: "x", key: "@x" } },
         uniq: { $uniq: "@xs" },
         compact: { $compact: "@mixed" },

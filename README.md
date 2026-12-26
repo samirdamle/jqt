@@ -20,9 +20,9 @@ Most JSON query languages force you to embed custom DSL strings inside JSON or r
 | `?` | Query root | Which data qualifies? |
 | `@` | Source value reference | Which value? |
 | `$` | Function or expression operator | What operation? |
-| `>` | Adaptation root | What output structure? |
+| `=` | Transform | What output? |
 
-Supporting symbols: `&` (AND), `|` (OR), `!` (NOT), and `=` (projection/copy in `>`, equality in `?`).
+Supporting symbols: `:` (else, for records that don't match `?`), `...` (spread: copy fields), `==` and `!=` (equality), `>` `>=` `<` `<=` or `$gt` `$gte` `$lt` `$lte` (ordering), and `&&` (AND), `||` (OR), `!` (NOT).
 
 ## 10-Second Example
 
@@ -32,13 +32,13 @@ Query:
 {
   "$version": "1.0",
   "?": {
-    "&": [
-      { "dept": { "=": "DEV" } },
-      { "price": { "$gt": "@cost" } }
+    "&&": [
+      { "dept": { "==": "DEV" } },
+      { "price": { ">": "@cost" } }
     ]
   },
-  ">": {
-    "=": ["first_name", "last_name"],
+  "=": {
+    "...": ["first_name", "last_name"],
     "email": {
       "$mask": { "value": "@email", "keepStart": 2, "keepEnd": 4, "mask": "***" }
     },
@@ -71,12 +71,51 @@ Output:
 }
 ```
 
+Ordering comparisons have two equivalent spellings, symbolic and named. These two queries are the same:
+
+```json
+{ "?": { "age": { ">=": 18, "<": 65 }, "status": { "!=": "INACTIVE" } } }
+```
+
+```json
+{ "?": { "age": { "$gte": 18, "$lt": 65 }, "status": { "!=": "INACTIVE" } } }
+```
+
+## Conditionals
+
+A JQT document reads as "if `?` matches, produce `=`, otherwise `:`". The same `{ "?", "=", ":" }` form works anywhere a value is expected, and `$cases` picks the first matching branch:
+
+```json
+{
+  "=": {
+    "name": "@name",
+    "adult": { "?": { "age": { ">=": 18 } }, "=": true, ":": false },
+    "tier": {
+      "$cases": [
+        { "?": { "age": { "$gte": 65 } }, "=": "Senior" },
+        { "?": { "age": { "$gte": 18 } }, "=": "Adult" },
+        { "=": "Minor" }
+      ]
+    },
+    "paid": {
+      "$map": {
+        "input": "@orders",
+        "as": "o",
+        "value": { "?": { "status": { "==": "PAID" } }, "=": { "...": ["id", "amount"] } }
+      }
+    }
+  }
+}
+```
+
+Inside the `$map`, `?` and `...` act on each order, and orders that don't match are left out. The transform `=` can return any JSON value, not only an object: `{ "=": "@email" }` returns a string.
+
 ## How JQT Compares
 
 | Dimension | JQT | `jq` | JSONPath (RFC 9535) | GraphQL |
 | --- | --- | --- | --- | --- |
 | Query syntax | Pure JSON | Custom DSL | Path string | GraphQL query string |
-| Query vs. reshape | Explicit `?` and `>` | Pipe filters | Selection only | Field selection (aliases only; no transforms) |
+| Query vs. reshape | Explicit `?` and `=` | Pipe filters | Selection only | Field selection (aliases only; no transforms) |
 | Missing vs. `null` vs. `false` | Distinct `MISSING` sentinel | `null` conflates missing | Nodelist omits missing | Schema nullability (`null` only) |
 | Schema validation | Native Draft 2020-12 JSON Schema | No | No | GraphQL SDL (server schema) |
 | Structured errors | `code`, `phase`, `path`, `message` | Text errors | Parser errors | `message`, `locations`, `path` |
@@ -99,8 +138,8 @@ Runtime-agnostic strict ESM (works in Node.js, browsers, Web Workers, Deno, Bun,
 import { compile, evaluate, evaluateMany, createJqtTransformStream } from "@jqt/core";
 
 const query = compile({
-  "?": { dept: { "=": "DEV" } },
-  ">": { "=": ["name"], email: { $mask: { value: "@email", keepStart: 2, keepEnd: 4 } } },
+  "?": { dept: { "==": "DEV" } },
+  "=": { "...": ["name"], email: { $mask: { value: "@email", keepStart: 2, keepEnd: 4 } } },
 });
 
 const single = evaluate(query, { name: "Ada", dept: "DEV", email: "ada@example.com" });
@@ -113,7 +152,7 @@ const stream = readable.pipeThrough(createJqtTransformStream(query));
 ```bash
 # Single JSON document from stdin
 node packages/cli/dist/bin.js \
-  -q '{"?":{"dept":{"=":"DEV"}},">":{"=":["name"]}}' \
+  -q '{"?":{"dept":{"==":"DEV"}},"=":{"...":["name"]}}' \
   <<< '{"name":"Ada","dept":"DEV"}'
 
 # Validate query without input
@@ -128,10 +167,10 @@ Exit codes: `0` success/match, `1` noMatch (single-document mode), `2` structure
 
 ## Specifications, ADRs, and Conformance
 
-- **Language spec:** [`docs/spec/01-grammar-and-paths.md`](docs/spec/01-grammar-and-paths.md) · [`02-operators-and-semantics.md`](docs/spec/02-operators-and-semantics.md) · [`03-stdlib-v1.md`](docs/spec/03-stdlib-v1.md)
-- **Machine-readable assets:** [`jqt-v1.schema.json`](docs/spec/jqt-v1.schema.json) · [`stdlib-v1.json`](docs/spec/stdlib-v1.json)
-- **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`–`ADR-0008`)
-- **Language-agnostic conformance suite:** [`conformance/README.md`](conformance/README.md) (57 deterministic cases)
+- **Language spec:** [`docs/spec/01-grammar-and-paths.md`](docs/spec/01-grammar-and-paths.md) · [`02-operators-and-semantics.md`](docs/spec/02-operators-and-semantics.md) · [`03-stdlib-v1.md`](docs/spec/03-stdlib-v1.md) · [`04-pack-stats-v1.md`](docs/spec/04-pack-stats-v1.md)
+- **Machine-readable assets:** [`jqt-v1.schema.json`](docs/spec/jqt-v1.schema.json) · [`stdlib-v1.json`](docs/spec/stdlib-v1.json) · [`pack-stats-v1.json`](docs/spec/pack-stats-v1.json)
+- **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`–`ADR-0013`)
+- **Language-agnostic conformance suite:** [`conformance/README.md`](conformance/README.md) (107 deterministic cases, including the opt-in `$stats` pack)
 - **Security model:** [`SECURITY.md`](SECURITY.md)
 
 ## License

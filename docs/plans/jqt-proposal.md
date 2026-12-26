@@ -6,6 +6,8 @@
 
 > **Positioning:** Swift JSON querying. Smart transformations.
 
+> **Syntax note:** This proposal predates some symbol decisions. Its examples and tables now use the current syntax from [ADR-0011](../adr/0011-conditional-expressions-and-cases.md), [ADR-0012](../adr/0012-transform-equality-and-spread-symbols.md) and [ADR-0013](../adr/0013-logical-and-or-symbols.md): `=` is the transform (was `>`), `:` is the else branch, `...` copies fields (was `=`), `==` is equality (was `=`), and `&&` / `||` are AND / OR (were `&` / `|`). The normative grammar is in [`docs/spec/01-grammar-and-paths.md`](../spec/01-grammar-and-paths.md). The open questions in §10 are kept as originally asked; §13 records how each was settled.
+
 ---
 
 ## 1. Vision and design philosophy
@@ -41,22 +43,34 @@ The proposed top-level structure uses four compact symbols.
 | Symbol | Name | Purpose |
 |---|---|---|
 | `?` | Query | Defines which source objects qualify |
-| `&` | Match all | Logical AND; every condition must match |
-| `\|` | Match any | Logical OR; at least one condition must match |
-| `>` | Adapt | Defines the target JSON structure and its transformations |
+| `&&` | Match all | Logical AND; every condition must match |
+| `\|\|` | Match any | Logical OR; at least one condition must match |
+| `=` | Transform | Defines the output and its transformations |
+| `:` | Else | Output for records that do not match `?` (optional) |
 
 Conceptually:
 
 ```json
 {
   "?": {
-    "&": [
-      { "dept": { "=": "DEV" } },
-      { "dob": { "$gte": "2002-01-01" } }
+    "&&": [
+      {
+        "dept": {
+          "==": "DEV"
+        }
+      },
+      {
+        "dob": {
+          "$gte": "2002-01-01"
+        }
+      }
     ]
   },
-  ">": {
-    "=": ["first_name", "last_name"]
+  "=": {
+    "...": [
+      "first_name",
+      "last_name"
+    ]
   }
 }
 ```
@@ -65,7 +79,7 @@ The symbols are JSON property names, not native JSON operators. JQT defines thei
 
 ### 2.1 Query and adaptation separation
 
-The `?` section determines which source records qualify. The `>` section determines how each qualifying record is adapted into the target structure.
+The `?` section determines which source records qualify. The `=` section determines how each qualifying record is adapted into the target structure. The same `{ "?", "=", ":" }` form also works as a conditional expression anywhere a value is expected (ADR-0011).
 
 This separation should remain a fundamental part of the language.
 
@@ -79,8 +93,8 @@ Support arbitrarily nested logical expressions.
 
 | Operator | Meaning |
 |---|---|
-| `&` | AND — all nested conditions must match |
-| `\|` | OR — at least one nested condition must match |
+| `&&` | AND — all nested conditions must match |
+| `\|\|` | OR — at least one nested condition must match |
 | `!` | NOT — negates a condition |
 
 Example:
@@ -88,16 +102,39 @@ Example:
 ```json
 {
   "?": {
-    "&": [
-      { "dept": { "=": "DEV" } },
+    "&&": [
       {
-        "|": [
-          { "salary": { "$gt": 100000 } },
-          { "designation": { "$in": ["Lead", "Architect"] } }
+        "dept": {
+          "==": "DEV"
+        }
+      },
+      {
+        "||": [
+          {
+            "salary": {
+              "$gt": 100000
+            }
+          },
+          {
+            "designation": {
+              "$in": [
+                "Lead",
+                "Architect"
+              ]
+            }
+          }
         ]
       },
-      { "email": { "$exists": true } },
-      { "status": { "!=": "INACTIVE" } }
+      {
+        "email": {
+          "$exists": true
+        }
+      },
+      {
+        "status": {
+          "!=": "INACTIVE"
+        }
+      }
     ]
   }
 }
@@ -112,8 +149,12 @@ These two expressions should be equivalent:
 ```json
 {
   "?": {
-    "dept": { "=": "DEV" },
-    "dob": { "$gte": "2002-01-01" }
+    "dept": {
+      "==": "DEV"
+    },
+    "dob": {
+      "$gte": "2002-01-01"
+    }
   }
 }
 ```
@@ -121,9 +162,17 @@ These two expressions should be equivalent:
 ```json
 {
   "?": {
-    "&": [
-      { "dept": { "=": "DEV" } },
-      { "dob": { "$gte": "2002-01-01" } }
+    "&&": [
+      {
+        "dept": {
+          "==": "DEV"
+        }
+      },
+      {
+        "dob": {
+          "$gte": "2002-01-01"
+        }
+      }
     ]
   }
 }
@@ -137,18 +186,18 @@ Proposed query operators:
 
 | Operator | Meaning | Example |
 |---|---|---|
-| `=` | Equal | `{ "dept": { "=": "DEV" } }` |
+| `==` | Equal | `{ "dept": { "==": "DEV" } }` |
 | `!=` | Not equal | `{ "status": { "!=": "INACTIVE" } }` |
-| `$gt` | Greater than | `{ "salary": { "$gt": 100000 } }` |
-| `$gte` | Greater than or equal | `{ "dob": { "$gte": "2002-01-01" } }` |
-| `$lt` | Less than | `{ "age": { "$lt": 30 } }` |
-| `$lte` | Less than or equal | `{ "age": { "$lte": 30 } }` |
+| `>` or `$gt` | Greater than | `{ "salary": { ">": 100000 } }` or `{ "salary": { "$gt": 100000 } }` |
+| `>=` or `$gte` | Greater than or equal | `{ "dob": { ">=": "2002-01-01" } }` or `{ "dob": { "$gte": "2002-01-01" } }` |
+| `<` or `$lt` | Less than | `{ "age": { "<": 30 } }` or `{ "age": { "$lt": 30 } }` |
+| `<=` or `$lte` | Less than or equal | `{ "age": { "<=": 30 } }` or `{ "age": { "$lte": 30 } }` |
 | `~` | Pattern match | `{ "email": { "~": "example\\.com$" } }` |
 | `$in` | Value is in a collection | `{ "role": { "$in": ["Lead", "Architect"] } }` |
 | `$exists` | Field exists | `{ "email": { "$exists": true } }` |
 | `$contains` | Contains a value or substring | `{ "tags": { "$contains": "active" } }` |
 
-**Settled decision:** Query operators keep `=`, `!=`, and `~` as symbols and use `$` for all named operators (`$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$exists`, `$contains`). See [ADR-0003](../adr/0003-query-operators-and-predicates.md).
+**Settled decision:** Query operators use `==`, `!=`, and `~` as symbols and `$` for named operators (`$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$exists`, `$contains`). The four ordering operators also accept the symbols `>`, `>=`, `<`, `<=`. See [ADR-0003](../adr/0003-query-operators-and-predicates.md) and [ADR-0012](../adr/0012-transform-equality-and-spread-symbols.md).
 
 The exact semantics of `~`, `$in`, `$exists`, and `$contains` should be specified, including how they behave with strings, arrays, objects, missing values, and nulls.
 
@@ -160,7 +209,7 @@ Logical operators should be nestable to arbitrary practical depth. This allows u
 
 ## 4. Adaptation and transformation
 
-The `>` section defines the target JSON object.
+The `=` section defines the output: usually an object, but any JSON value is allowed.
 
 A transformation can:
 
@@ -174,16 +223,20 @@ A transformation can:
 - Transform array elements.
 - Aggregate or group collections.
 
-### 4.1 Copy fields with `=`
+### 4.1 Copy fields with `...`
 
-Use `=` as a concise projection/copy operation.
+Use the `...` spread key as a concise projection/copy operation. It copies from the current item and works in any object literal, including inside `$map`.
 
 **Copy selected fields:**
 
 ```json
 {
-  ">": {
-    "=": ["first_name", "last_name", "profile.id"]
+  "=": {
+    "...": [
+      "first_name",
+      "last_name",
+      "profile.id"
+    ]
   }
 }
 ```
@@ -194,8 +247,8 @@ The listed source paths are copied into the output. The exact behavior for neste
 
 ```json
 {
-  ">": {
-    "=": true
+  "=": {
+    "...": true
   }
 }
 ```
@@ -206,8 +259,8 @@ This is a proposed shorthand meaning copy the entire source object.
 
 ```json
 {
-  ">": {
-    "=": {
+  "=": {
+    "...": {
       "first_name": "firstName",
       "last_name": "lastName",
       "profile.id": "userId"
@@ -224,8 +277,12 @@ The copy operation can coexist with explicitly defined output fields.
 
 ```json
 {
-  ">": {
-    "=": ["first_name", "last_name", "profile.id"],
+  "=": {
+    "...": [
+      "first_name",
+      "last_name",
+      "profile.id"
+    ],
     "email": {
       "$mask": {
         "value": "@email",
@@ -248,14 +305,14 @@ A possible additional shorthand is:
 
 ```json
 {
-  ">": {
+  "=": {
     "first_name": true,
     "last_name": true
   }
 }
 ```
 
-Here, `true` means copy the source field with the same name. This is optional; the `=` projection operator may be sufficient and more consistent.
+Here, `true` means copy the source field with the same name. This is optional; the `...` spread key may be sufficient and more consistent.
 
 ---
 
@@ -284,7 +341,7 @@ A reference can be used as a value in an output expression:
 
 ```json
 {
-  ">": {
+  "=": {
     "first_name": "@first_name",
     "last_name": "@last_name"
   }
@@ -295,7 +352,7 @@ References can also be passed to functions:
 
 ```json
 {
-  ">": {
+  "=": {
     "full_name": {
       "$concat": [
         "@first_name",
@@ -367,7 +424,7 @@ Examples:
 - `$substring`
 - `$replace`
 - `$mask`
-- `$if`
+- `$cases`
 - `$coalesce`
 - `$add`
 - `$date`
@@ -425,15 +482,17 @@ Examples:
 
 ```json
 {
-  "$if": {
-    "when": { "@age": { "$gte": 18 } },
-    "then": "Adult",
-    "else": "Minor"
-  }
+  "?": {
+    "@age": {
+      "$gte": 18
+    }
+  },
+  "=": "Adult",
+  ":": "Minor"
 }
 ```
 
-Expression operators reuse the `?` predicate grammar with named-object arguments. See [ADR-0003](../adr/0003-query-operators-and-predicates.md).
+A conditional is a JQT document used as a value: `?` is tested against the current item, `=` is returned on a match and `:` otherwise. For three or more outcomes, `$cases` returns the first matching branch. See [ADR-0011](../adr/0011-conditional-expressions-and-cases.md).
 
 **Arithmetic:**
 
@@ -572,7 +631,7 @@ Possible target:
 
 ```json
 {
-  ">": {
+  "=": {
     "name": "@customer.name",
     "total": {
       "$sum": {
@@ -636,13 +695,24 @@ This example combines selection, projection, references, and transformation.
 ```json
 {
   "?": {
-    "&": [
-      { "dept": { "=": "DEV" } },
-      { "dob": { "$gte": "2002-01-01" } }
+    "&&": [
+      {
+        "dept": {
+          "==": "DEV"
+        }
+      },
+      {
+        "dob": {
+          "$gte": "2002-01-01"
+        }
+      }
     ]
   },
-  ">": {
-    "=": ["first_name", "last_name"],
+  "=": {
+    "...": [
+      "first_name",
+      "last_name"
+    ],
     "email": {
       "$mask": {
         "value": "@email",
@@ -760,26 +830,27 @@ If mutation-like behavior is needed during construction, define it as an operati
 | Area | Proposed notation | Role |
 |---|---|---|
 | Query root | `?` | Selection criteria |
-| Logical AND | `&` | All conditions |
-| Logical OR | `\|` | Any condition |
+| Logical AND | `&&` | All conditions |
+| Logical OR | `\|\|` | Any condition |
 | Logical NOT | `!` | Negation |
-| Adaptation root | `>` | Output transformation |
-| Copy/projection | `=` | Copy selected fields |
+| Transform | `=` | Output transformation |
+| Else | `:` | Output when `?` does not match |
+| Copy/spread | `...` | Copy selected fields |
 | Reference | `@path` | Read a source value |
 | Function | `$function` | Evaluate an expression |
 | Literal escape | `$literal` | Explicit literal value |
-| Equality | `=` | Equal comparison |
+| Equality | `==` | Equal comparison |
 | Inequality | `!=` | Not equal |
-| Greater than | `$gt` | Numeric/date comparison |
-| Greater/equal | `$gte` | Inclusive comparison |
-| Less than | `$lt` | Numeric/date comparison |
-| Less/equal | `$lte` | Inclusive comparison |
+| Greater than | `>` or `$gt` | Numeric/date comparison |
+| Greater/equal | `>=` or `$gte` | Inclusive comparison |
+| Less than | `<` or `$lt` | Numeric/date comparison |
+| Less/equal | `<=` or `$lte` | Inclusive comparison |
 | Pattern | `~` | Pattern matching |
 | Membership | `$in` | Membership test |
 | Existence | `$exists` | Property existence |
 | Containment | `$contains` | Contains test |
 
-Note that `=` has two proposed uses: field projection within the `>` adaptation section and equality within query conditions. Their context-specific meanings must be formally defined.
+The original proposal used `=` for both projection and equality. ADR-0012 resolved this: `...` copies fields and `==` tests equality, leaving `=` for the transform.
 
 ---
 
@@ -790,10 +861,10 @@ The current direction can be summarized as follows.
 ### Proposed core conventions
 
 - `?` introduces the query.
-- `&` means match all.
-- `|` means match any.
-- `>` introduces the adaptation/transformation.
-- `=` copies selected source fields.
+- `&&` means match all.
+- `||` means match any.
+- `=` introduces the transformation, and `:` the output for non-matching records.
+- `...` copies selected source fields.
 - `@` references source values.
 - `$` introduces functions and expression operators.
 - `$literal` represents a literal value that might otherwise be interpreted as a reference or expression.

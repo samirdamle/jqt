@@ -1,5 +1,7 @@
 # JQT Typed Contracts & Simple Schema Strategy
 
+> **Syntax note (2026-12-26):** This plan was written before [ADR-0011](../adr/0011-conditional-expressions-and-cases.md), [ADR-0012](../adr/0012-transform-equality-and-spread-symbols.md) and [ADR-0013](../adr/0013-logical-and-or-symbols.md). Read `>` as the `=` transform, the `=` projection as the `...` spread, `=` equality as `==`, `&` / `|` as `&&` / `||`, and `$if` as the conditional `{ "?", "=", ":" }`. The `?` → `>` flow narrowing it describes is now `?` → `=`, and also applies to nested conditionals.
+
 - **Status:** Accepted (see [ADR-0010](../adr/0010-typed-contracts-and-shapes.md))
 - **Date:** 2026-12-20
 - **Related specs & ADRs:** [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md), [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md), [ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md), [ADR-0010](../adr/0010-typed-contracts-and-shapes.md), [`01-grammar-and-paths.md`](../spec/01-grammar-and-paths.md), [`02-operators-and-semantics.md`](../spec/02-operators-and-semantics.md), [`stdlib-v1.json`](../spec/stdlib-v1.json)
@@ -191,13 +193,33 @@ One tiny shape layer gives JQT **multi-language typed API contracts** with near-
     "display_name": "string"
   },
   "?": {
-    "price": { "$gt": "@cost" }
+    "price": {
+      "$gt": "@cost"
+    }
   },
-  ">": {
-    "=": ["first_name"],
-    "margin": { "$subtract": ["@price", "@cost"] },
-    "email": { "$mask": { "value": "@email", "keepStart": 2, "keepEnd": 4 } },
-    "display_name": { "$coalesce": ["@nickname", "@first_name"] }
+  "=": {
+    "...": [
+      "first_name"
+    ],
+    "margin": {
+      "$subtract": [
+        "@price",
+        "@cost"
+      ]
+    },
+    "email": {
+      "$mask": {
+        "value": "@email",
+        "keepStart": 2,
+        "keepEnd": 4
+      }
+    },
+    "display_name": {
+      "$coalesce": [
+        "@nickname",
+        "@first_name"
+      ]
+    }
   }
 }
 ```

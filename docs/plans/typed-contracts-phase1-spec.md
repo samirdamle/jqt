@@ -1,5 +1,7 @@
 # Phase 1 Spec & TDD Plan — JQT Shapes (`shapeToJsonSchema` & `inferOutput`)
 
+> **Syntax note (2026-12-26):** This plan was written before [ADR-0011](../adr/0011-conditional-expressions-and-cases.md), [ADR-0012](../adr/0012-transform-equality-and-spread-symbols.md) and [ADR-0013](../adr/0013-logical-and-or-symbols.md). Read `>` as the `=` transform, the `=` projection as the `...` spread, `=` equality as `==`, `&` / `|` as `&&` / `||`, and `$if` as the conditional `{ "?", "=", ":" }`. The `?` → `>` flow narrowing it describes is now `?` → `=`, and also applies to nested conditionals.
+
 - **Status:** Ready for TDD implementation
 - **Date:** 2026-12-20
 - **Authoritative ADR:** [ADR-0010](../adr/0010-typed-contracts-and-shapes.md)

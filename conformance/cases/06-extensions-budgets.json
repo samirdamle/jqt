@@ -27,7 +27,7 @@
         }
       ],
       "query": {
-        ">": {
+        "=": {
           "rate": {
             "$ext.billing.taxRate": "@state"
           }
@@ -52,7 +52,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "rate": {
             "$ext.billing.missing": "@state"
           }
@@ -90,7 +90,7 @@
         }
       ],
       "query": {
-        ">": {
+        "=": {
           "rate": {
             "$ext.billing.fail": "@state"
           }
@@ -128,7 +128,7 @@
         }
       ],
       "query": {
-        ">": {
+        "=": {
           "val": {
             "$ext.math.bad": 1
           }
@@ -153,7 +153,7 @@
         "maxSteps": 3
       },
       "query": {
-        ">": {
+        "=": {
           "mapped": {
             "$map": {
               "input": "@items",
@@ -195,7 +195,7 @@
         "maxOutputBytes": 10
       },
       "query": {
-        ">": {
+        "=": {
           "payload": "this output definitely exceeds ten bytes"
         }
       },

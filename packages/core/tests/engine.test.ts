@@ -37,17 +37,17 @@ describe("stdlib manifest counts", () => {
 describe("compiler & validation edge cases", () => {
   it("rejects non-object top-level query and unknown keys", () => {
     expectJqtError(() => compile([]), "SCHEMA_ERROR", "validate");
-    expectJqtError(() => compile({ "?": { a: { "=": 1 } }, extra: true }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "?": { a: { "==": 1 } }, extra: true }), "SCHEMA_ERROR");
   });
 
   it("rejects invalid logical compositions and empty structures", () => {
     expectJqtError(() => compile({ "?": "nope" }), "SCHEMA_ERROR");
     expectJqtError(() => compile({ "?": {} }), "SCHEMA_ERROR");
     expectJqtError(
-      () => compile({ "?": { "&": [{ a: { "=": 1 } }], b: { "=": 2 } } }),
+      () => compile({ "?": { "&&": [{ a: { "==": 1 } }], b: { "==": 2 } } }),
       "SCHEMA_ERROR",
     );
-    expectJqtError(() => compile({ "?": { "|": [] } }), "INVALID_OPERATOR");
+    expectJqtError(() => compile({ "?": { "||": [] } }), "INVALID_OPERATOR");
     expectJqtError(() => compile({ "?": { a: {} } }), "SCHEMA_ERROR");
     expectJqtError(() => compile({ "?": { a: { $bogus: 1 } } }), "INVALID_OPERATOR");
     expectJqtError(() => compile({ "?": { a: { $exists: "yes" } } }), "SCHEMA_ERROR");
@@ -55,70 +55,66 @@ describe("compiler & validation edge cases", () => {
     expectJqtError(() => compile({ "?": { a: { "~": 42 } } }), "SCHEMA_ERROR");
     expectJqtError(() => compile({ "?": { a: { $some: "bad" } } }), "SCHEMA_ERROR");
     expectJqtError(
-      () => compile({ "?": { a: { $some: { as: "true", where: { "@true": { "=": 1 } } } } } }),
+      () => compile({ "?": { a: { $some: { as: "true", where: { "@true": { "==": 1 } } } } } }),
       "PARSE_ERROR",
     );
     expectJqtError(
-      () => compile({ "?": { a: { $some: { as: "bad-id", where: { "@a": { "=": 1 } } } } } }),
+      () => compile({ "?": { a: { $some: { as: "bad-id", where: { "@a": { "==": 1 } } } } } }),
       "PARSE_ERROR",
     );
   });
 
   it("rejects invalid projections and malformed paths", () => {
-    expectJqtError(() => compile({ ">": "bad" }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { "=": false } }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { "=": [] } }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { "=": ["a", "a"] } }), "COLLISION_ERROR");
-    expectJqtError(() => compile({ ">": { "=": [123] } }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { "=": {} } }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { "=": { a: 1 } } }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { "=": { a: "x[*]" } } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { "=": { a: "x[0]" } } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { $bad: 1 } }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { x: { $concat: ["a"], extra: 1 } } }), "SCHEMA_ERROR");
-    expect(compile({ ">": { x: "" } }).version).toBe("1.0");
-    expectJqtError(() => compile({ ">": { x: "@.a" } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { x: "@a." } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { x: "@@foo" } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { x: "@a[01]" } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { x: "@a[foo]" } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { x: '@a["unterminated' } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { x: '@a["ok"extra]' } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { x: "@a[*foo]" } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { x: "@a[" } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { x: '@a["bad\\q"]' } }), "INVALID_PATH");
-    expectJqtError(() => compile({ ">": { x: "@a!b" } }), "INVALID_PATH");
+    expect(evaluate(compile({ "=": "text" }), {})).toMatchObject({ kind: "match", output: "text" });
+    expectJqtError(() => compile({ ">": { a: "@a" } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": 1, ":": 2 }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { "...": false } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { "...": [] } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { "...": ["a", "a"] } }), "COLLISION_ERROR");
+    expectJqtError(() => compile({ "=": { "...": [123] } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { "...": {} } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { "...": { a: 1 } } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { "...": { a: "x[*]" } } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { "...": { a: "x[0]" } } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { $bad: 1 } }), "UNKNOWN_FUNCTION");
+    expectJqtError(() => compile({ "=": { "...": true, $bad: 1 } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { x: { $concat: ["a"], extra: 1 } } }), "SCHEMA_ERROR");
+    expect(compile({ "=": { x: "" } }).version).toBe("1.0");
+    expectJqtError(() => compile({ "=": { x: "@.a" } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { x: "@a." } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { x: "@@foo" } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { x: "@a[01]" } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { x: "@a[foo]" } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { x: '@a["unterminated' } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { x: '@a["ok"extra]' } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { x: "@a[*foo]" } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { x: "@a[" } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { x: '@a["bad\\q"]' } }), "INVALID_PATH");
+    expectJqtError(() => compile({ "=": { x: "@a!b" } }), "INVALID_PATH");
   });
 
-  it("rejects bad $if/$map/$filter/$reduce/$find/$byCall shapes and duplicate as/acc", () => {
-    expectJqtError(() => compile({ ">": { x: { $if: 1 } } }), "SCHEMA_ERROR");
+  it("rejects bad conditional/$cases/$map/$filter/$reduce/$find/$byCall shapes and duplicate as/acc", () => {
+    expectJqtError(() => compile({ "=": { x: { $if: 1 } } }), "UNKNOWN_FUNCTION");
+    expectJqtError(() => compile({ "=": { x: { ":": 1 } } }), "SCHEMA_ERROR");
     expectJqtError(
-      () => compile({ ">": { x: { $if: { when: { "@a": { "=": 1 } } } } } }),
-      "ARITY_ERROR",
-    );
-    expectJqtError(
-      () =>
-        compile({
-          ">": {
-            x: {
-              $if: {
-                when: { "@a": { "=": 1 } },
-                // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-                then: 1,
-                extra: 2,
-              },
-            },
-          },
-        }),
+      () => compile({ "=": { x: { "?": { a: { "==": 1 } }, y: 1 } } }),
       "SCHEMA_ERROR",
     );
-    expectJqtError(() => compile({ ">": { x: { $map: 1 } } }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { x: { $filter: 1 } } }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { x: { $reduce: 1 } } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { x: { "?": { a: { "=": 1 } } } } }), "INVALID_OPERATOR");
+    expectJqtError(() => compile({ "?": { "&": [{ a: { "==": 1 } }] } }), "INVALID_OPERATOR");
+    expectJqtError(() => compile({ "?": { "|": [{ a: { "==": 1 } }] } }), "INVALID_OPERATOR");
+    expectJqtError(() => compile({ "=": { x: { $cases: 1 } } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { x: { $cases: [] } } }), "ARITY_ERROR");
+    expectJqtError(() => compile({ "=": { x: { $cases: [1] } } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { x: { $cases: [{}] } } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { x: { $cases: [{ "=": 1, y: 2 }] } } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { x: { $map: 1 } } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { x: { $filter: 1 } } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { x: { $reduce: 1 } } }), "SCHEMA_ERROR");
     expectJqtError(
       () =>
         compile({
-          ">": {
+          "=": {
             x: {
               $reduce: { input: "@a", as: "it", acc: "it", initial: 0, value: "@it" },
             },
@@ -126,9 +122,9 @@ describe("compiler & validation edge cases", () => {
         }),
       "SHADOWED_BINDING",
     );
-    expectJqtError(() => compile({ ">": { x: { $groupBy: 1 } } }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { x: { $find: 1 } } }), "SCHEMA_ERROR");
-    expectJqtError(() => compile({ ">": { x: { $unknown: 1 } } }), "UNKNOWN_FUNCTION");
+    expectJqtError(() => compile({ "=": { x: { $groupBy: 1 } } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { x: { $find: 1 } } }), "SCHEMA_ERROR");
+    expectJqtError(() => compile({ "=": { x: { $unknown: 1 } } }), "UNKNOWN_FUNCTION");
   });
 
   it("enforces extension registry rules", () => {
@@ -171,7 +167,7 @@ describe("compiler & validation edge cases", () => {
       outputType: "number",
       handler: () => "oops",
     });
-    const compiled = compile({ ">": { v: { "$ext.demo.wrong": 1 } } }, { extensions: badRet });
+    const compiled = compile({ "=": { v: { "$ext.demo.wrong": 1 } } }, { extensions: badRet });
     expectJqtError(() => evaluate(compiled, {}), "EXTENSION_ERROR", "eval");
   });
 });
@@ -179,7 +175,7 @@ describe("compiler & validation edge cases", () => {
 describe("complete stdlib coverage", () => {
   it("evaluates $get, $has, $concat, $string, $boolean, $array, $object", () => {
     const compiled = compile({
-      ">": {
+      "=": {
         g1: { $get: { input: "@u", path: "a.b", default: "fallback" } },
         g2: { $get: { input: "@u", path: "a.nullVal", default: "fallback" } },
         g3: { $get: { input: "@u", path: "missing" } },
@@ -235,7 +231,7 @@ describe("complete stdlib coverage", () => {
 
   it("evaluates string and number functions including edge cases", () => {
     const compiled = compile({
-      ">": {
+      "=": {
         up: { $uppercase: "ada" },
         lo: { $lowercase: "ADA" },
         sub: { $substring: { value: "a😀b", start: 1, end: 2 } },
@@ -271,32 +267,32 @@ describe("complete stdlib coverage", () => {
       });
     }
     expectJqtError(
-      () => evaluate(compile({ ">": { d: { $date: "2026-02-30" } } }), {}),
+      () => evaluate(compile({ "=": { d: { $date: "2026-02-30" } } }), {}),
       "TYPE_ERROR",
     );
     expectJqtError(
-      () => evaluate(compile({ ">": { d: { $date: "2026-02-30T10:00:00Z" } } }), {}),
+      () => evaluate(compile({ "=": { d: { $date: "2026-02-30T10:00:00Z" } } }), {}),
       "TYPE_ERROR",
     );
     expectJqtError(
-      () => evaluate(compile({ ">": { d: { $date: "2026-02-01T10:00:00+25:00" } } }), {}),
+      () => evaluate(compile({ "=": { d: { $date: "2026-02-01T10:00:00+25:00" } } }), {}),
       "TYPE_ERROR",
     );
     expectJqtError(
-      () => evaluate(compile({ ">": { d: { $date: "01/02/2026" } } }), {}),
+      () => evaluate(compile({ "=": { d: { $date: "01/02/2026" } } }), {}),
       "TYPE_ERROR",
     );
-    expectJqtError(() => evaluate(compile({ ">": { d: { $date: true } } }), {}), "TYPE_ERROR");
+    expectJqtError(() => evaluate(compile({ "=": { d: { $date: true } } }), {}), "TYPE_ERROR");
     expectJqtError(
-      () => evaluate(compile({ ">": { n: { $number: "1e999" } } }), {}),
+      () => evaluate(compile({ "=": { n: { $number: "1e999" } } }), {}),
       "INVALID_NUMBER",
     );
-    expectJqtError(() => evaluate(compile({ ">": { n: { $number: null } } }), {}), "TYPE_ERROR");
+    expectJqtError(() => evaluate(compile({ "=": { n: { $number: null } } }), {}), "TYPE_ERROR");
   });
 
   it("evaluates collection and object utilities ($groupBy, $keyBy, $countBy, $uniqBy, $sortBy, $orderBy, $flatten, $chunk, $find, $includes, $pick, $omit, $size)", () => {
     const compiled = compile({
-      ">": {
+      "=": {
         grp: { $groupBy: { input: "@rows", as: "r", key: "@r.g" } },
         kby: { $keyBy: { input: "@rows", as: "r", key: "@r.id" } },
         cby: { $countBy: { input: "@rows", as: "r", key: "@r.g" } },
@@ -305,8 +301,8 @@ describe("complete stdlib coverage", () => {
         oby: { $orderBy: { input: "@rows", as: "r", key: "@r.n", direction: "desc" } },
         flat: { $flatten: { input: [1, [2, [3]]], depth: 2 } },
         chk: { $chunk: { input: [1, 2, 3, 4, 5], size: 2 } },
-        fnd: { $find: { input: "@rows", as: "r", where: { "@r.n": { "=": 2 } } } },
-        fndMiss: { $find: { input: "@rows", as: "r", where: { "@r.n": { "=": 99 } } } },
+        fnd: { $find: { input: "@rows", as: "r", where: { "@r.n": { "==": 2 } } } },
+        fndMiss: { $find: { input: "@rows", as: "r", where: { "@r.n": { "==": 99 } } } },
         incA: { $includes: { input: [1, 2, 3], value: 2 } },
         incS: { $includes: { input: "hello world", value: "world" } },
         pck: { $pick: { input: { a: 1, b: 2, c: 3 }, keys: ["a", "c", "absent"] } },
@@ -348,9 +344,9 @@ describe("complete stdlib coverage", () => {
   it("covers lenient error fallbacks, non-matching $map/$filter/$reduce, and mixed sorts", () => {
     const lenient = compile(
       {
-        ">": {
+        "=": {
           m: { $map: { input: "nope", as: "x", value: "@x" } },
-          f: { $filter: { input: "nope", as: "x", where: { "@x": { "=": 1 } } } },
+          f: { $filter: { input: "nope", as: "x", where: { "@x": { "==": 1 } } } },
           r: { $reduce: { input: "nope", as: "x", acc: "a", initial: 0, value: "@a" } },
           g: { $groupBy: { input: [1, 2], as: "x", key: "@x" } },
           s: {
@@ -378,12 +374,12 @@ describe("complete stdlib coverage", () => {
       });
     }
 
-    expectJqtError(() => evaluate(compile({ ">": { w: "@x[*]" } }), { x: 42 }), "TYPE_ERROR");
+    expectJqtError(() => evaluate(compile({ "=": { w: "@x[*]" } }), { x: 42 }), "TYPE_ERROR");
     expectJqtError(
       () =>
         evaluate(
           compile({
-            ">": { s: { $orderBy: { input: [1], as: "x", key: "@x", direction: "sideways" } } },
+            "=": { s: { $orderBy: { input: [1], as: "x", key: "@x", direction: "sideways" } } },
           }),
           {},
         ),
@@ -391,21 +387,21 @@ describe("complete stdlib coverage", () => {
     );
     expectJqtError(
       () =>
-        evaluate(compile({ ">": { s: { $sortBy: { input: [1, "a"], as: "x", key: "@x" } } } }), {}),
+        evaluate(compile({ "=": { s: { $sortBy: { input: [1, "a"], as: "x", key: "@x" } } } }), {}),
       "TYPE_ERROR",
     );
   });
 
   it("produces structured JSON error, traces, provenance, and enforces maxDepth", () => {
     const compiled = compile({
-      "?": { a: { "=": 1 }, b: { $gt: 2 } },
-      ">": { "=": true, b: 99, c: "new" },
+      "?": { a: { "==": 1 }, b: { $gt: 2 } },
+      "=": { "...": true, b: 99, c: "new" },
     });
     const res = evaluate(compiled, { a: 1, b: 5 }, { trace: true });
     expect(res.kind).toBe("match");
     if (res.kind === "match") {
       expect(res.trace).toEqual([
-        { path: "a", op: "=", passed: true },
+        { path: "a", op: "==", passed: true },
         { path: "b", op: "$gt", passed: true },
       ]);
       expect(res.provenance).toEqual({
@@ -422,11 +418,11 @@ describe("complete stdlib coverage", () => {
       code: "SCHEMA_ERROR",
       phase: "validate",
       path: "$",
-      message: 'JQT document must contain "?" or ">"',
+      message: 'JQT document must contain "?" or "="',
     });
 
     const deep = compile(
-      { "?": { "!": { "!": { "!": { "!": { a: { "=": 1 } } } } } } },
+      { "?": { "!": { "!": { "!": { "!": { a: { "==": 1 } } } } } } },
       { budgets: { maxDepth: 2 } },
     );
     expectJqtError(() => evaluate(deep, { a: 1 }), "BUDGET_EXCEEDED", "eval");
@@ -434,8 +430,8 @@ describe("complete stdlib coverage", () => {
 
   it("streams documents via AsyncIterable and Web TransformStream", async () => {
     const compiled = compile({
-      "?": { active: { "=": true } },
-      ">": { "=": ["id"] },
+      "?": { active: { "==": true } },
+      "=": { "...": ["id"] },
     });
     async function* gen() {
       yield { id: 1, active: true };
@@ -474,51 +470,51 @@ describe("complete stdlib coverage", () => {
     expect(deepEqual({ a: 1 }, { a: 1, b: 2 })).toBe(false);
     expect(deepEqual({ a: 1 }, { b: 1 })).toBe(false);
     expect(deepEqual(null, {})).toBe(false);
-    expectJqtError(() => evaluate(compile({ ">": { a: 1 } }), { n: Number.NaN }), "INVALID_NUMBER");
+    expectJqtError(() => evaluate(compile({ "=": { a: 1 } }), { n: Number.NaN }), "INVALID_NUMBER");
   });
 
   it("covers strict/lenient boundary checks across stdlib, query operators, and dynamic paths", () => {
     const strictCases: Array<[unknown, unknown, string]> = [
-      [{ ">": { x: { $add: [1] } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $subtract: [1] } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $multiply: [1] } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $divide: [1] } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $modulo: [1] } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $concat: [] } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $merge: [] } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $merge: ["not-obj"] } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $get: { input: {} } } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $has: { input: {} } } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $set: { input: {} } } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $set: { input: 5, path: "a", value: 1 } } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $pick: { input: 5, keys: ["a"] } } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $omit: { input: 5, keys: ["a"] } } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $chunk: { input: [1, 2], size: 0 } } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $min: [1, "a"] } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $min: [true] } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $add: [1] } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $subtract: [1] } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $multiply: [1] } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $divide: [1] } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $modulo: [1] } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $concat: [] } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $merge: [] } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $merge: ["not-obj"] } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $get: { input: {} } } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $has: { input: {} } } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $set: { input: {} } } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $set: { input: 5, path: "a", value: 1 } } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $pick: { input: 5, keys: ["a"] } } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $omit: { input: 5, keys: ["a"] } } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $chunk: { input: [1, 2], size: 0 } } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $min: [1, "a"] } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $min: [true] } } }, {}, "TYPE_ERROR"],
       [
-        { ">": { x: { $replace: { value: "a", search: "a", replace: "b", all: "yes" } } } },
+        { "=": { x: { $replace: { value: "a", search: "a", replace: "b", all: "yes" } } } },
         {},
         "TYPE_ERROR",
       ],
-      [{ ">": { x: { $substring: { value: "abc", start: -1 } } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $mask: { value: "abc", keepStart: -1, keepEnd: 0 } } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $includes: { input: "a" } } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $includes: { input: 5, value: 1 } } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $size: 123 } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $string: "@missing" } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $boolean: "@missing" } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $object: [[1, "v"]] } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $object: [["onlyOne"]] } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $add: [1e308, 1e308] } } }, {}, "INVALID_NUMBER"],
-      [{ ">": { x: { $multiply: [1e308, 10] } } }, {}, "INVALID_NUMBER"],
-      [{ ">": { x: { $sum: [1e308, 1e308] } } }, {}, "INVALID_NUMBER"],
-      [{ ">": { x: { $mean: [1e308, 1e308] } } }, {}, "INVALID_NUMBER"],
-      [{ ">": { x: { $round: { value: 1, precision: -1 } } } }, {}, "TYPE_ERROR"],
-      [{ ">": { x: { $get: "not-obj" } } }, {}, "ARITY_ERROR"],
-      [{ ">": { x: { $coalesce: [] } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $substring: { value: "abc", start: -1 } } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $mask: { value: "abc", keepStart: -1, keepEnd: 0 } } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $includes: { input: "a" } } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $includes: { input: 5, value: 1 } } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $size: 123 } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $string: "@missing" } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $boolean: "@missing" } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $object: [[1, "v"]] } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $object: [["onlyOne"]] } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $add: [1e308, 1e308] } } }, {}, "INVALID_NUMBER"],
+      [{ "=": { x: { $multiply: [1e308, 10] } } }, {}, "INVALID_NUMBER"],
+      [{ "=": { x: { $sum: [1e308, 1e308] } } }, {}, "INVALID_NUMBER"],
+      [{ "=": { x: { $mean: [1e308, 1e308] } } }, {}, "INVALID_NUMBER"],
+      [{ "=": { x: { $round: { value: 1, precision: -1 } } } }, {}, "TYPE_ERROR"],
+      [{ "=": { x: { $get: "not-obj" } } }, {}, "ARITY_ERROR"],
+      [{ "=": { x: { $coalesce: [] } } }, {}, "ARITY_ERROR"],
       [
-        { "?": { a: { $some: { as: "it", where: { "@it": { "=": 1 } } } } } },
+        { "?": { a: { $some: { as: "it", where: { "@it": { "==": 1 } } } } } },
         { a: 42 },
         "TYPE_ERROR",
       ],
@@ -528,7 +524,7 @@ describe("complete stdlib coverage", () => {
       [{ "?": { a: { $contains: 1 } } }, { a: 42 }, "TYPE_ERROR"],
       [{ "?": { a: { $in: "@notArr" } } }, { a: 1, notArr: "x" }, "TYPE_ERROR"],
       [{ "?": { a: { $gt: "x" } } }, { a: 1 }, "TYPE_ERROR"],
-      [{ ">": { "=": true } }, "not-an-obj", "TYPE_ERROR"],
+      [{ "=": { "...": true } }, "not-an-obj", "TYPE_ERROR"],
     ];
     for (const [query, doc, code] of strictCases) {
       expectJqtError(() => evaluate(compile(query), doc), code);
@@ -538,7 +534,7 @@ describe("complete stdlib coverage", () => {
     const lenientQ = compile(
       {
         "?": {
-          a: { $some: { as: "it", where: { "@it": { "=": 1 } } } },
+          a: { $some: { as: "it", where: { "@it": { "==": 1 } } } },
         },
       },
       { mode: "lenient" },
@@ -569,18 +565,18 @@ describe("complete stdlib coverage", () => {
       }).kind,
     ).toBe("noMatch");
     expect(
-      evaluate(compile({ ">": { "=": true, ok: 1 } }, { mode: "lenient" }), "not-obj").kind,
+      evaluate(compile({ "=": { "...": true, ok: 1 } }, { mode: "lenient" }), "not-obj").kind,
     ).toBe("match");
     expect(
       evaluate(
         compile(
           {
-            ">": {
+            "=": {
               ok: 1,
               k: { $keyBy: { input: [1], as: "x", key: "@x" } },
               c: { $countBy: { input: [1], as: "x", key: "@x" } },
               u: { $uniqBy: { input: [{ id: 1 }, {}], as: "x", key: "@x.id" } },
-              f: { $find: { input: "bad", as: "x", where: { "@x": { "=": 1 } } } },
+              f: { $find: { input: "bad", as: "x", where: { "@x": { "==": 1 } } } },
               m: { $mask: { value: 123, keepStart: 1, keepEnd: 1 } },
               s: { $substring: { value: 123, start: 0 } },
               r: { $replace: { value: 123, search: "a", replace: "b" } },
@@ -618,9 +614,9 @@ describe("complete stdlib coverage", () => {
     const q2 = compile({
       "?": {
         role: { $in: "@allowed" },
-        emptyArr: { $every: { as: "x", where: { "@x": { "=": 1 } } } },
-        emptyNone: { $none: { as: "x", where: { "@x": { "=": 1 } } } },
-        emptySome: { $some: { as: "x", where: { "@x": { "=": 1 } } } },
+        emptyArr: { $every: { as: "x", where: { "@x": { "==": 1 } } } },
+        emptyNone: { $none: { as: "x", where: { "@x": { "==": 1 } } } },
+        emptySome: { $some: { as: "x", where: { "@x": { "==": 1 } } } },
       },
     });
     expect(
@@ -637,8 +633,8 @@ describe("complete stdlib coverage", () => {
         compile({
           "?": {
             role: { $in: "@allowed" },
-            a: { $every: { as: "x", where: { "@x": { "=": 1 } } } },
-            b: { $none: { as: "x", where: { "@x": { "=": 1 } } } },
+            a: { $every: { as: "x", where: { "@x": { "==": 1 } } } },
+            b: { $none: { as: "x", where: { "@x": { "==": 1 } } } },
           },
         }),
         { role: "dev", allowed: ["dev"], a: [], b: [] },
@@ -647,13 +643,13 @@ describe("complete stdlib coverage", () => {
     // $set with missing value leaves copy unchanged
     expect(
       evaluate(
-        compile({ ">": { out: { $set: { input: { a: 1 }, path: "b", value: "@missing" } } } }),
+        compile({ "=": { out: { $set: { input: { a: 1 }, path: "b", value: "@missing" } } } }),
         {},
       ),
     ).toMatchObject({ kind: "match", output: { out: { a: 1 } } });
     // $date with fractional seconds & valid offset
     expect(
-      evaluate(compile({ ">": { d: { $date: "2026-03-04T05:06:07.12Z" } } }), {}),
+      evaluate(compile({ "=": { d: { $date: "2026-03-04T05:06:07.12Z" } } }), {}),
     ).toMatchObject({ kind: "match", output: { d: "2026-03-04T05:06:07.120Z" } });
     // Code point comparison with supplementary planes (emoji)
     expect(evaluate(compile({ "?": { s: { $gt: "a" } } }), { s: "😀" }).kind).toBe("match");
@@ -664,7 +660,7 @@ describe("complete stdlib coverage", () => {
     ).toBe("match");
     // $object dynamic non-literal pair evaluation
     expect(
-      evaluate(compile({ ">": { o: { $object: "@pairs" } } }), { pairs: [["k", 1]] }),
+      evaluate(compile({ "=": { o: { $object: "@pairs" } } }), { pairs: [["k", 1]] }),
     ).toMatchObject({ kind: "match", output: { o: { k: 1 } } });
   });
 });

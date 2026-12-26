@@ -11,7 +11,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "m": {
             "$stats.median": [
               1,
@@ -42,7 +42,7 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
+        "=": {
           "medOdd": {
             "$stats.median": [
               30,
@@ -107,7 +107,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "p25": {
             "$stats.percentile": {
               "input": [
@@ -176,7 +176,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "varSample": {
             "$stats.variance": {
               "input": [
@@ -246,7 +246,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "cov": {
             "$stats.covariance": {
               "x": [
@@ -325,7 +325,7 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
+        "=": {
           "summary": {
             "$stats.describe": [
               1,
@@ -370,7 +370,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "ok": true,
           "emptyMed": {
             "$stats.median": []
@@ -427,7 +427,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "bad": {
             "$stats.percentile": {
               "input": [
@@ -458,7 +458,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "bad": {
             "$stats.covariance": {
               "x": [

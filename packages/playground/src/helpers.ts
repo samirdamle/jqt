@@ -41,11 +41,11 @@ export function explainError(err: StructuredError): string {
     case "FORBIDDEN_KEY":
       return 'Keys "__proto__", "constructor", and "prototype" are blocked to prevent prototype pollution.';
     case "SCHEMA_ERROR":
-      return 'Top-level queries need "?" and/or ">", optional "$version": "1.0", and valid operator object shapes.';
+      return 'A query needs "?" (filter) and/or "=" (transform), optionally ":" (else) and "$version": "1.0". Conditionals use only "?", "=", ":".';
     case "INVALID_OPERATOR":
-      return "Use $-prefixed query operators ($in, $exists, $contains, $gt, $gte, $lt, $lte, $some, $every, $none) and non-empty & / | arrays.";
+      return 'Use "==" / "!=" for equality, > >= < <= (or $gt $gte $lt $lte), $-prefixed operators ($in, $exists, $contains, $some, $every, $none), and non-empty && / || arrays.';
     case "COLLISION_ERROR":
-      return 'Two projection entries in "=" write to the same or overlapping destination path.';
+      return 'Two "..." spread entries write to the same or overlapping destination path.';
     case "SHADOWED_BINDING":
       return "Rename the nested `as` or `acc` binding so it does not reuse an active outer name.";
     case "UNKNOWN_FUNCTION":
@@ -57,7 +57,7 @@ export function explainError(err: StructuredError): string {
     case "INVALID_NUMBER":
       return "JQT allows finite JSON numbers only (no NaN or Infinity).";
     case "DIVISION_BY_ZERO":
-      return "Guard the divisor with $if or switch mode to lenient to omit invalid results.";
+      return 'Guard the divisor with a conditional { "?": ..., "=": ..., ":": ... } or switch mode to lenient to omit invalid results.';
     case "TYPE_ERROR":
       return "Operand types do not match strict mode rules. Cast explicitly with $number, $string, $boolean, or $date.";
     case "BUDGET_EXCEEDED":
@@ -69,8 +69,118 @@ export function explainError(err: StructuredError): string {
   }
 }
 
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
+function isObj(v: Json): v is { [key: string]: Json } {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function upgradePredicate(q: Json): Json {
+  if (!isObj(q)) return q;
+  const out: { [key: string]: Json } = {};
+  for (const [k, v] of Object.entries(q)) {
+    if ((k === "&" || k === "|") && Array.isArray(v)) {
+      out[k + k] = v.map(upgradePredicate);
+    } else if (k === "!") {
+      out[k] = upgradePredicate(v);
+    } else if (isObj(v)) {
+      const comp: { [key: string]: Json } = {};
+      for (const [op, rhs] of Object.entries(v)) {
+        const quantified =
+          (op === "$some" || op === "$every" || op === "$none") && isObj(rhs) && "where" in rhs;
+        comp[op === "=" ? "==" : op] = quantified
+          ? { ...rhs, where: upgradePredicate(rhs.where as Json) }
+          : rhs;
+      }
+      out[k] = comp;
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function upgradeExpression(e: Json): Json {
+  if (Array.isArray(e)) return e.map(upgradeExpression);
+  if (!isObj(e)) return e;
+  const keys = Object.keys(e);
+  const fn = keys.length === 1 && keys[0]?.startsWith("$") ? keys[0] : undefined;
+  if (fn === "$literal") return e;
+  if (fn !== undefined) {
+    const arg = e[fn] as Json;
+    if (fn === "$if" && isObj(arg) && "when" in arg) {
+      const out: { [key: string]: Json } = { "?": upgradePredicate(arg.when as Json) };
+      if ("then" in arg) out["="] = upgradeExpression(arg.then as Json);
+      if ("else" in arg) out[":"] = upgradeExpression(arg.else as Json);
+      return out;
+    }
+    if ((fn === "$filter" || fn === "$find") && isObj(arg)) {
+      const out: { [key: string]: Json } = {};
+      for (const [k, v] of Object.entries(arg)) {
+        out[k] = k === "where" ? upgradePredicate(v) : upgradeExpression(v);
+      }
+      return { [fn]: out };
+    }
+    return { [fn]: upgradeExpression(arg) };
+  }
+  const out: { [key: string]: Json } = {};
+  for (const [k, v] of Object.entries(e)) out[k] = upgradeExpression(v);
+  return out;
+}
+
+/**
+ * Rewrites a query written in the symbols used before ADR-0011/0012/0013 (`>` transform, `=`
+ * projection and equality, `&` / `|`, `$if`) to the current syntax. Current-syntax input is
+ * returned unchanged, so old shared links keep working with one click.
+ */
+export function upgradeLegacyQuery(query: unknown): unknown {
+  if (!isObj(query as Json)) return query;
+  const out: { [key: string]: Json } = {};
+  for (const [k, v] of Object.entries(query as { [key: string]: Json })) {
+    if (k === ">") {
+      if (isObj(v)) {
+        const transform: { [key: string]: Json } = {};
+        for (const [tk, tv] of Object.entries(v)) {
+          if (tk === "=") transform["..."] = tv;
+          else transform[tk] = upgradeExpression(tv);
+        }
+        out["="] = transform;
+      } else {
+        out["="] = upgradeExpression(v);
+      }
+    } else if (k === "?") {
+      out[k] = upgradePredicate(v);
+    } else if (k === "=" || k === ":") {
+      out[k] = upgradeExpression(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function isLegacySyntaxError(err: StructuredError): boolean {
+  return (
+    (err.code === "SCHEMA_ERROR" && err.path === "$.>") ||
+    (err.code === "INVALID_OPERATOR" && /"(=|&|\|)" is invalid/.test(err.message)) ||
+    (err.code === "UNKNOWN_FUNCTION" && err.message.includes('"$if"'))
+  );
+}
+
 export function suggestQuickFixes(queryText: string, err: StructuredError): QuickFix[] {
   const fixes: QuickFix[] = [];
+
+  if (isLegacySyntaxError(err)) {
+    try {
+      const upgraded = JSON.stringify(upgradeLegacyQuery(JSON.parse(queryText)), null, 2);
+      fixes.push({
+        label: "Upgrade to current syntax (=, ==, ..., &&, ||)",
+        updatedQuery: upgraded,
+      });
+    } catch {
+      // Not valid JSON: no structural upgrade is possible.
+    }
+  }
 
   if (err.code === "INVALID_OPERATOR") {
     for (const bare of ["in", "exists", "contains"] as const) {
@@ -97,8 +207,8 @@ export function suggestQuickFixes(queryText: string, err: StructuredError): Quic
 
   if (err.code === "SCHEMA_ERROR" && queryText.trim() === "{}") {
     fixes.push({
-      label: 'Insert starter {"=": true} query',
-      updatedQuery: JSON.stringify({ ">": { "=": true } }, null, 2),
+      label: 'Insert starter {"=": {"...": true}} query',
+      updatedQuery: JSON.stringify({ "=": { "...": true } }, null, 2),
     });
   }
 
@@ -141,6 +251,7 @@ export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   stdlib: "Functions",
   "stats-pack": "Stats",
   "extensions-budgets": "Extensions & Limits",
+  "conditionals-symbols": "Conditionals",
 };
 
 export const SHORT_LABELS: Readonly<Record<string, string>> = {
@@ -169,7 +280,7 @@ export const SHORT_LABELS: Readonly<Record<string, string>> = {
   "query-regex-match-and-invalid": "Pattern match",
   "query-regex-invalid-pattern-error": "Bad pattern",
   "query-contains-string-array-object": "Contains check",
-  "query-embedded-if-and-filter": "Filter in $if",
+  "query-embedded-if-and-filter": "Conditional + filter",
   "query-bare-in-rejected": "Require $ prefix",
   "query-empty-and-rejected": "Empty AND",
   "query-field-to-field-rhs": "Compare fields",
@@ -216,6 +327,16 @@ export const SHORT_LABELS: Readonly<Record<string, string>> = {
   "stats-empty-and-zero-var-return-missing": "Empty stats",
   "stats-percentile-out-of-range-error": "Percentile > 100",
   "stats-cov-length-mismatch-error": "Unequal lists",
+
+  "cond-if-then-else": "If / else",
+  "cond-query-only-filters-in-map": "Filter in a loop",
+  "top-else-batch-keeps-all": "Fallback record",
+  "top-transform-scalar": "Return one value",
+  "spread-in-map": "Spread in a loop",
+  "cmp-symbolic-ordering": ">= and <",
+  "cmp-named-ordering": "$gte and $lt",
+  "cases-first-match-wins": "$cases",
+  "if-removed": "$if removed",
 };
 
 export function formatShortLabel(tc: Pick<GalleryCase, "id" | "title">): string {

@@ -215,8 +215,8 @@ describe("inferOutput & inferOutputSchema", () => {
     };
 
     const pickRename = compile({
-      ">": {
-        "=": { first_name: "firstName", "profile.id": "meta.userId", nick: "alias" },
+      "=": {
+        "...": { first_name: "firstName", "profile.id": "meta.userId", nick: "alias" },
         flag: true,
         count: 3,
         empty: null,
@@ -239,15 +239,9 @@ describe("inferOutput & inferOutputSchema", () => {
     });
 
     const copyAll = compile({
-      ">": {
-        "=": true,
-        price: {
-          $if: {
-            when: { "@cost": { $gt: 0 } },
-            // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-            then: "discounted",
-          },
-        },
+      "=": {
+        "...": true,
+        price: { "?": { "@cost": { $gt: 0 } }, "=": "discounted" },
       },
     });
     const outAll = inferOutput(copyAll, input) as Record<string, JqtShape>;
@@ -256,8 +250,8 @@ describe("inferOutput & inferOutputSchema", () => {
     expect(outAll.first_name).toBe("string");
 
     const pickArr = compile({
-      ">": {
-        "=": ["first_name", "profile.id"],
+      "=": {
+        "...": ["first_name", "profile.id"],
       },
     });
     expect(inferOutput(pickArr, input)).toEqual({
@@ -276,30 +270,10 @@ describe("inferOutput & inferOutputSchema", () => {
     };
 
     const q = compile({
-      ">": {
-        branchFull: {
-          $if: {
-            when: { "@first": { "=": "Ada" } },
-            // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-            then: "yes",
-            else: "no",
-          },
-        },
-        branchNoElse: {
-          $if: {
-            when: { "@first": { "=": "Ada" } },
-            // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-            then: 1,
-          },
-        },
-        branchMixed: {
-          $if: {
-            when: { "@first": { "=": "Ada" } },
-            // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-            then: 1,
-            else: null,
-          },
-        },
+      "=": {
+        branchFull: { "?": { "@first": { "==": "Ada" } }, "=": "yes", ":": "no" },
+        branchNoElse: { "?": { "@first": { "==": "Ada" } }, "=": 1 },
+        branchMixed: { "?": { "@first": { "==": "Ada" } }, "=": 1, ":": null },
         display: { $coalesce: ["@nick", "@first"] },
         maybeNick: { $coalesce: ["@nick", null] },
         gotStatic: { $get: { input: "@nested", path: "a" } },
@@ -372,7 +346,7 @@ describe("inferOutput & inferOutputSchema", () => {
     };
 
     const q = compile({
-      ">": {
+      "=": {
         up: { $uppercase: "@words[0]" },
         low: { $lowercase: "@words[0]" },
         sub: { $substring: { value: "@words[0]", start: 0, end: 2 } },
@@ -443,7 +417,7 @@ describe("inferOutput & inferOutputSchema", () => {
   it("infers $stats.* pack including exact $stats.describe optional fields", () => {
     const q = compile(
       {
-        ">": {
+        "=": {
           med: { "$stats.median": "@xs" },
           modes: { "$stats.mode": "@xs" },
           z: { "$stats.zScore": { input: "@xs" } },
@@ -499,7 +473,7 @@ describe("inferOutput & inferOutputSchema", () => {
 
     const q = compile(
       {
-        ">": {
+        "=": {
           t: { "$ext.demo.tag": "@x" },
           b: { "$ext.demo.bag": "@y" },
           l: { "$ext.demo.list": "@z" },
@@ -530,17 +504,17 @@ describe("flow narrowing and strict vs lenient inference", () => {
 
     const q = compile({
       "?": {
-        "&": [
+        "&&": [
           { a: { $exists: true } },
           { b: { "!=": null } },
-          { c: { "=": "fixed" } },
+          { c: { "==": "fixed" } },
           { d: { $gt: 0 } },
-          { "|": [{ e: { $exists: true } }, { f: { $exists: true } }] },
+          { "||": [{ e: { $exists: true } }, { f: { $exists: true } }] },
           { "!": { g: { $exists: false } } },
         ],
       },
-      ">": {
-        "=": ["a", "b", "c", "d", "e", "f", "g"],
+      "=": {
+        "...": ["a", "b", "c", "d", "e", "f", "g"],
       },
     });
 
@@ -558,9 +532,9 @@ describe("flow narrowing and strict vs lenient inference", () => {
   it("does not narrow on $exists: false or = null", () => {
     const q = compile({
       "?": {
-        "&": [{ x: { $exists: false } }, { y: { "=": null } }],
+        "&&": [{ x: { $exists: false } }, { y: { "==": null } }],
       },
-      ">": { "=": ["x", "y"] },
+      "=": { "...": ["x", "y"] },
     });
     expect(inferOutput(q, { "x?": "string", "y?": "string|null" })).toEqual({
       "x?": "string",
@@ -571,7 +545,7 @@ describe("flow narrowing and strict vs lenient inference", () => {
   it("marks unproven fallible calls and div/mod optional in lenient mode", () => {
     const unproven = compile(
       {
-        ">": {
+        "=": {
           diff: { $subtract: ["@a", "@b"] },
           ratio: { $divide: ["@a", "@b"] },
           hasA: { $has: { input: "@@", path: "a" } },
@@ -587,7 +561,7 @@ describe("flow narrowing and strict vs lenient inference", () => {
 
     const proven = compile(
       {
-        ">": {
+        "=": {
           diff: { $subtract: ["@a", "@b"] },
           ratio: { $divide: ["@a", "@b"] },
         },
@@ -601,7 +575,7 @@ describe("flow narrowing and strict vs lenient inference", () => {
 
     const strict = compile(
       {
-        ">": {
+        "=": {
           diff: { $subtract: ["@a", "@b"] },
           ratio: { $divide: ["@a", "@b"] },
         },
@@ -617,7 +591,7 @@ describe("flow narrowing and strict vs lenient inference", () => {
   it("proves string and number calls in lenient mode when inputShape matches", () => {
     const q = compile(
       {
-        ">": {
+        "=": {
           joined: { $concat: ["@s", "!"] },
           up: { $uppercase: "@s" },
           masked: { $mask: { value: "@s", keepStart: 1, keepEnd: 1 } },
@@ -666,39 +640,11 @@ describe("flow narrowing and strict vs lenient inference", () => {
 
     const q = compile({
       "?": { n: { $gt: "@base" } },
-      ">": {
-        mergedRole: {
-          $if: {
-            when: { "@dyn": { "=": 1 } },
-            // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-            then: "@role",
-            else: "@altRole",
-          },
-        },
-        roleOrNull: {
-          $if: {
-            when: { "@dyn": { "=": 1 } },
-            // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-            then: "@role",
-            else: null,
-          },
-        },
-        objJoin: {
-          $if: {
-            when: { "@dyn": { "=": 1 } },
-            // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-            then: { a: 1, b: "x" },
-            else: { a: 2, c: true },
-          },
-        },
-        arrJoin: {
-          $if: {
-            when: { "@dyn": { "=": 1 } },
-            // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-            then: [1],
-            else: ["x"],
-          },
-        },
+      "=": {
+        mergedRole: { "?": { "@dyn": { "==": 1 } }, "=": "@role", ":": "@altRole" },
+        roleOrNull: { "?": { "@dyn": { "==": 1 } }, "=": "@role", ":": null },
+        objJoin: { "?": { "@dyn": { "==": 1 } }, "=": { a: 1, b: "x" }, ":": { a: 2, c: true } },
+        arrJoin: { "?": { "@dyn": { "==": 1 } }, "=": [1], ":": ["x"] },
         tags: "@items[*].meta.tag",
         ids: "@items[*]",
         pickWild: { $pick: { input: "@bag", keys: ["k1"] } },
@@ -736,8 +682,8 @@ describe("property-based invariants and conformance sweep", () => {
     const snapshot = structuredClone(input);
     const q = compile({
       "?": { nick: { "!=": null } },
-      ">": {
-        "=": ["name", "nick"],
+      "=": {
+        "...": ["name", "nick"],
         margin: { $subtract: ["@price", "@cost"] },
       },
     });
@@ -758,18 +704,12 @@ describe("property-based invariants and conformance sweep", () => {
     };
     const compiled = compile({
       "?": { price: { $gt: "@cost" } },
-      ">": {
-        "=": ["first_name"],
+      "=": {
+        "...": ["first_name"],
         display: { $coalesce: ["@nickname", "@first_name"] },
         margin: { $subtract: ["@price", "@cost"] },
         labels: { $map: { input: "@items", as: "it", value: "@it.label" } },
-        bonus: {
-          $if: {
-            when: { "@price": { $gt: 100 } },
-            // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-            then: true,
-          },
-        },
+        bonus: { "?": { "@price": { $gt: 100 } }, "=": true },
       },
     });
     const outSchema = inferOutputSchema(compiled, inputShape);
@@ -853,5 +793,60 @@ describe("property-based invariants and conformance sweep", () => {
       }
     }
     expect(checked).toBeGreaterThan(40);
+  });
+});
+
+describe("inferOutput for conditionals, $cases and spread (ADR-0011, ADR-0012)", () => {
+  const input = {
+    first: "string",
+    "nick?": "string|null",
+    age: "number",
+    items: [{ name: "string", price: "number", "tag?": "string" }],
+  } satisfies JqtShape;
+  const infer = (doc: unknown): JqtShape => inferOutput(compile(doc), input);
+
+  it("infers non-object transforms and joins a top-level fallback", () => {
+    expect(infer({ "=": "@first" })).toBe("string");
+    expect(infer({ "=": { t: { "=": "@age" } } })).toEqual({ t: "number" });
+    expect(infer({ "?": { first: { "==": "Ada" } }, "=": "@first", ":": "?" })).toBe("string");
+    expect(infer({ "?": { first: { "==": "Ada" } }, "=": "@first", ":": 0 })).toBe("any");
+    expect(infer({ "?": { age: { ">": 1 } } })).toEqual(input);
+  });
+
+  it("narrows nested conditionals and marks else-less results optional", () => {
+    expect(
+      infer({ "=": { x: { "?": { nick: { $exists: true } }, "=": "@nick", ":": "none" } } }),
+    ).toEqual({ x: "string|null" });
+    expect(infer({ "=": { x: { "?": { nick: { "!=": null } } } } })).toEqual({
+      "x?": { first: "string", nick: "string", age: "number", items: input.items },
+    });
+  });
+
+  it("joins $cases branches and is optional without a default", () => {
+    expect(
+      infer({
+        "=": {
+          c: { $cases: [{ "?": { age: { ">=": 65 } }, "=": "S" }, { "=": "T" }] },
+          d: { $cases: [{ "?": { age: { ">=": 65 } }, "=": "S" }] },
+        },
+      }),
+    ).toEqual({ c: "string", "d?": "string" });
+  });
+
+  it("infers spread inside loops from the current element", () => {
+    const rows = (value: unknown) =>
+      infer({ "=": { rows: { $map: { input: "@items", as: "it", value } } } });
+    expect(rows({ "...": ["name"], p: "@price" })).toEqual({
+      rows: [{ name: "string", p: "number" }],
+    });
+    expect(rows({ "...": { name: "n", tag: "meta.t" } })).toEqual({
+      rows: [{ n: "string", "meta?": { "t?": "string" } }],
+    });
+    expect(rows({ "...": true, price: "@name" })).toEqual({
+      rows: [{ name: "string", price: "string", "tag?": "string" }],
+    });
+    expect(rows({ "?": { tag: { $exists: true } } })).toEqual({
+      rows: [{ name: "string", price: "number", tag: "string" }],
+    });
   });
 });

@@ -4,7 +4,7 @@ import type { JqtShape } from "./shapes.js";
 import type { Budgets, JsonObject, JsonValue, Mode, RuntimeValue } from "./values.js";
 
 export type ComparisonOp =
-  | "="
+  | "=="
   | "!="
   | "~"
   | "$gt"
@@ -23,7 +23,10 @@ export type ComparisonRhsAst =
   | { readonly kind: "ref"; readonly path: ParsedPath };
 
 export interface ComparisonEntryAst {
+  /** Canonical operator: symbolic ordering aliases (`>`, `>=`, `<`, `<=`) map to `$gt` etc. */
   readonly op: ComparisonOp;
+  /** The key as the author wrote it (ADR-0012 §5), used in traces and messages. */
+  readonly written: string;
   readonly errPath: string;
   readonly rhs:
     | ComparisonRhsAst
@@ -50,14 +53,15 @@ export type ExprAst =
   | { readonly kind: "array"; readonly items: readonly ExprAst[]; readonly errPath: string }
   | {
       readonly kind: "object";
+      /** `"..."` spread from the current item (ADR-0012 §3); `none` when absent. */
+      readonly spread: SpreadAst;
       readonly entries: readonly { readonly key: string; readonly value: ExprAst }[];
       readonly errPath: string;
     }
+  | ({ readonly kind: "cond" } & ConditionalAst)
   | {
-      readonly kind: "if";
-      readonly when: QueryAst;
-      readonly thenExpr: ExprAst;
-      readonly elseExpr: ExprAst | undefined;
+      readonly kind: "cases";
+      readonly branches: readonly ConditionalAst[];
       readonly errPath: string;
     }
   | {
@@ -106,7 +110,18 @@ export type ExprAst =
       readonly errPath: string;
     };
 
-export type ProjectionAst =
+/**
+ * A conditional expression `{ "?": Q, "=": E, ":": F }` (ADR-0011 §1). Every part is optional,
+ * but `elseExpr` requires `query` and at least one of `query` / `then` is present.
+ */
+export interface ConditionalAst {
+  readonly query: QueryAst | undefined;
+  readonly thenExpr: ExprAst | undefined;
+  readonly elseExpr: ExprAst | undefined;
+  readonly errPath: string;
+}
+
+export type SpreadAst =
   | { readonly kind: "none" }
   | { readonly kind: "all" }
   | { readonly kind: "pick"; readonly paths: readonly ParsedPath[] }
@@ -114,12 +129,6 @@ export type ProjectionAst =
       readonly kind: "rename";
       readonly mappings: readonly { readonly from: ParsedPath; readonly to: ParsedPath }[];
     };
-
-export interface AdaptationAst {
-  readonly projection: ProjectionAst;
-  readonly entries: readonly { readonly key: string; readonly value: ExprAst }[];
-  readonly errPath: string;
-}
 
 export type PackName = "stats";
 
@@ -139,8 +148,12 @@ export interface CompiledQuery {
   readonly mode: Mode;
   readonly budgets: Budgets;
   readonly packs: ReadonlySet<PackName>;
+  /** Top-level `?`. */
   readonly query: QueryAst | undefined;
-  readonly adaptation: AdaptationAst | undefined;
+  /** Top-level `=`, any expression (ADR-0011 §4). */
+  readonly transform: ExprAst | undefined;
+  /** Top-level `:`, returned for non-matching documents (ADR-0011 §2). */
+  readonly fallback: ExprAst | undefined;
   readonly extensions: ExtensionRegistry;
   readonly diagnostics: readonly Diagnostic[];
   readonly inputSchema?: JsonObject;

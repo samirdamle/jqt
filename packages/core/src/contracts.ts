@@ -9,7 +9,14 @@ import {
   type ShapeScalar,
   shapeToJsonSchema,
 } from "./shapes.js";
-import type { CompiledQuery, ContractSchema, Diagnostic, ExprAst, QueryAst } from "./types.js";
+import type {
+  CompiledQuery,
+  ConditionalAst,
+  ContractSchema,
+  Diagnostic,
+  ExprAst,
+  QueryAst,
+} from "./types.js";
 import {
   assertSafeKey,
   deepEqual,
@@ -501,7 +508,7 @@ function checkQueryPaths(
 }
 
 function resolveRefForCheck(
-  path: { root: "current" | "root"; segments: readonly PathSegment[] },
+  path: { root: "current" | "root"; segments: readonly PathSegment[]; bare?: boolean },
   rootShape: JqtShape,
   currentShape: JqtShape,
   bindings: ReadonlyMap<string, JqtShape>,
@@ -512,7 +519,7 @@ function resolveRefForCheck(
     return resolvePathForCheck(rootShape, path.segments, errPath, diagnostics, true);
   }
   const first = path.segments[0];
-  if (first?.kind === "key") {
+  if (!path.bare && first?.kind === "key") {
     const bound = bindings.get(first.key);
     if (bound !== undefined) {
       return resolvePathForCheck(bound, path.segments.slice(1), errPath, diagnostics, true);
@@ -539,7 +546,7 @@ function inferQuickShape(
       return resolvePathForCheck(rootShape, expr.path.segments, expr.errPath, dummy, false);
     }
     const first = expr.path.segments[0];
-    if (first?.kind === "key") {
+    if (!expr.path.bare && first?.kind === "key") {
       const bound = bindings.get(first.key);
       if (bound !== undefined) {
         return resolvePathForCheck(bound, expr.path.segments.slice(1), expr.errPath, dummy, false);
@@ -555,6 +562,20 @@ function inferQuickShape(
 function getObjArg(arg: ExprAst, key: string): ExprAst | undefined {
   if (arg.kind !== "object") return undefined;
   return arg.entries.find((e) => e.key === key)?.value;
+}
+
+function checkConditional(
+  cond: ConditionalAst,
+  rootShape: JqtShape,
+  currentShape: JqtShape,
+  bindings: ReadonlyMap<string, JqtShape>,
+  diagnostics: Diagnostic[],
+): void {
+  if (cond.query) checkQueryPaths(cond.query, rootShape, currentShape, bindings, diagnostics);
+  if (cond.thenExpr)
+    checkExprContracts(cond.thenExpr, rootShape, currentShape, bindings, diagnostics);
+  if (cond.elseExpr)
+    checkExprContracts(cond.elseExpr, rootShape, currentShape, bindings, diagnostics);
 }
 
 function checkExprContracts(
@@ -575,16 +596,28 @@ function checkExprContracts(
         checkExprContracts(item, rootShape, currentShape, bindings, diagnostics);
       }
       return;
-    case "object":
+    case "object": {
+      const spreadPath = `${expr.errPath}["..."]`;
+      if (expr.spread.kind === "pick") {
+        for (const p of expr.spread.paths) {
+          resolvePathForCheck(currentShape, p.segments, spreadPath, diagnostics, true);
+        }
+      } else if (expr.spread.kind === "rename") {
+        for (const m of expr.spread.mappings) {
+          resolvePathForCheck(currentShape, m.from.segments, spreadPath, diagnostics, true);
+        }
+      }
       for (const entry of expr.entries) {
         checkExprContracts(entry.value, rootShape, currentShape, bindings, diagnostics);
       }
       return;
-    case "if":
-      checkQueryPaths(expr.when, rootShape, currentShape, bindings, diagnostics);
-      checkExprContracts(expr.thenExpr, rootShape, currentShape, bindings, diagnostics);
-      if (expr.elseExpr) {
-        checkExprContracts(expr.elseExpr, rootShape, currentShape, bindings, diagnostics);
+    }
+    case "cond":
+      checkConditional(expr, rootShape, currentShape, bindings, diagnostics);
+      return;
+    case "cases":
+      for (const branch of expr.branches) {
+        checkConditional(branch, rootShape, currentShape, bindings, diagnostics);
       }
       return;
     case "map": {
@@ -894,20 +927,8 @@ export function resolveContracts(
     if (compiled.query) {
       checkQueryPaths(compiled.query, inputShape, inputShape, bindings, diagnostics);
     }
-    if (compiled.adaptation) {
-      const { projection, entries, errPath } = compiled.adaptation;
-      if (projection.kind === "pick") {
-        for (const p of projection.paths) {
-          resolvePathForCheck(inputShape, p.segments, `${errPath}.=`, diagnostics, true);
-        }
-      } else if (projection.kind === "rename") {
-        for (const m of projection.mappings) {
-          resolvePathForCheck(inputShape, m.from.segments, `${errPath}.=`, diagnostics, true);
-        }
-      }
-      for (const entry of entries) {
-        checkExprContracts(entry.value, inputShape, inputShape, bindings, diagnostics);
-      }
+    for (const part of [compiled.transform, compiled.fallback]) {
+      if (part) checkExprContracts(part, inputShape, inputShape, bindings, diagnostics);
     }
   }
 
@@ -921,7 +942,7 @@ export function resolveContracts(
     }
 
     const inferred = inferOutput(compiled, inputShape);
-    checkAssignable(inferred, outputShape, "$.>");
+    checkAssignable(inferred, outputShape, "$.=");
   }
 
   return {

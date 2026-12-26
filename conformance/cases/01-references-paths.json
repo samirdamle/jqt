@@ -12,7 +12,7 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
+        "=": {
           "customer": "@customer.profile.name",
           "firstAmount": "@orders[0].amount"
         }
@@ -51,7 +51,7 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
+        "=": {
           "handle": {
             "$literal": "@john"
           },
@@ -88,7 +88,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "dotted": "@user[\"first.name\"]",
           "indexed": "@data[\"a[0]\"]",
           "dollar": "@meta[\"$id\"]"
@@ -125,7 +125,7 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
+        "=": {
           "skus": "@orders[*].items[*].sku"
         }
       },
@@ -171,7 +171,7 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
+        "=": {
           "rows": {
             "$map": {
               "input": "@orders",
@@ -220,7 +220,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "out": {
             "$map": {
               "input": "@groups",
@@ -260,7 +260,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "last": "@orders[-1]"
         }
       },
@@ -285,7 +285,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "bad": "@__proto__.polluted"
         }
       },
@@ -305,7 +305,7 @@
       "mode": "lenient",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "bad": "@a[\"constructor\"]"
         }
       },

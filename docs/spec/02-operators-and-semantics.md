@@ -2,7 +2,7 @@
 
 - **Status:** Draft (PR for [#4](https://github.com/samirdamle/jqt/issues/4))
 - **Normative keywords:** `MUST`, `MUST NOT`, `SHOULD`, `MAY` follow RFC 2119.
-- **Authoritative ADRs:** [ADR-0003](../adr/0003-query-operators-and-predicates.md), [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md), [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md)
+- **Authoritative ADRs:** [ADR-0003](../adr/0003-query-operators-and-predicates.md), [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md), [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md), [ADR-0011](../adr/0011-conditional-expressions-and-cases.md), [ADR-0012](../adr/0012-transform-equality-and-spread-symbols.md), [ADR-0013](../adr/0013-logical-and-or-symbols.md)
 - **Companion spec:** [`01-grammar-and-paths.md`](01-grammar-and-paths.md)
 
 ---
@@ -23,7 +23,7 @@ Every runtime value in JQT v1 belongs to one of 7 disjoint kinds:
 
 ---
 
-## 2. Equality Operators (`=` and `!=`)
+## 2. Equality Operators (`==` and `!=`)
 
 ### 2.1 Deep structural equality (`deepEqual(a, b)`)
 - **Different JSON types:** `false` (no implicit coercion: `"100" != 100`, `false != 0`, `false != ""`, `null != false`).
@@ -36,7 +36,7 @@ Every runtime value in JQT v1 belongs to one of 7 disjoint kinds:
 
 ### 2.2 Evaluation table
 
-| LHS | RHS | `=` (`strict` / `lenient`) | `!=` (`strict` / `lenient`) |
+| LHS | RHS | `==` (`strict` / `lenient`) | `!=` (`strict` / `lenient`) |
 |---|---|---|---|
 | `MISSING` | any JSON value (including `null`) | `false` / `false` | `false` / `false` |
 | `null` | `null` | `true` / `true` | `false` / `false` |
@@ -44,11 +44,21 @@ Every runtime value in JQT v1 belongs to one of 7 disjoint kinds:
 | same type | same type | `deepEqual(LHS, RHS)` | `!deepEqual(LHS, RHS)` |
 | different non-`MISSING` types | different type | `false` / `false` | `true` / `true` |
 
-Note: `{"x": {"=": null}}` matches explicit `null` only. `{"x": {"!=": "ACTIVE"}}` does **not** match documents where `x` is `MISSING`. Use `{"|": [{"x": {"$exists": false}}, {"x": {"!=": "ACTIVE"}}]}` when missing should also match.
+Note: `{"x": {"==": null}}` matches explicit `null` only. `{"x": {"!=": "ACTIVE"}}` does **not** match documents where `x` is `MISSING`. Use `{"||": [{"x": {"$exists": false}}, {"x": {"!=": "ACTIVE"}}]}` when missing should also match.
 
 ---
 
-## 3. Ordering Operators (`$gt`, `$gte`, `$lt`, `$lte`)
+## 3. Ordering Operators (`>` / `$gt`, `>=` / `$gte`, `<` / `$lt`, `<=` / `$lte`)
+
+Each ordering operator has a symbolic and a named spelling ([ADR-0012](../adr/0012-transform-equality-and-spread-symbols.md) §5). Both spellings `MUST` behave identically, including the table below, `strict` / `lenient` behavior and step cost:
+
+```json
+{ "?": { "age": { ">=": 18, "<": 65 } } }
+```
+
+```json
+{ "?": { "age": { "$gte": 18, "$lt": 65 } } }
+```
 
 Ordering comparisons are defined strictly for:
 - **`number` vs. `number`:** standard numeric order (`-0 === +0`).
@@ -154,29 +164,33 @@ Each quantifier takes `{"as": <Identifier>, "where": <ExprQuery>}` inside a `Com
 | non-array (`lenient`) | `false` | `false` | `false` |
 
 ### Field-to-field RHS comparisons
-Inside `?` and embedded predicates, comparison RHS values starting with `@` resolve against the active scope (or `@@` root). Wrap literal strings starting with `@` in `{"$literal": "@..."}`. If a field-to-field RHS resolves to `MISSING`, comparisons behave identically to a `MISSING` operand (`false`, never error).
+Inside every predicate, comparison RHS values starting with `@` resolve against the active scope (or `@@` root). Wrap literal strings starting with `@` in `{"$literal": "@..."}`. If a field-to-field RHS resolves to `MISSING`, comparisons behave identically to a `MISSING` operand (`false`, never error).
 
 ---
 
-## 9. Boolean Composition (`&`, `|`, `!`)
+## 9. Boolean Composition (`&&`, `||`, `!`)
 
-1. **`&` (AND):** Evaluates operands **left to right** and **short-circuits** on the first `false`. Returns `true` only if every operand evaluates to `true`.
-2. **`|` (OR):** Evaluates operands **left to right** and **short-circuits** on the first `true`. Returns `false` only if every operand evaluates to `false`.
+1. **`&&` (AND):** Evaluates operands **left to right** and **short-circuits** on the first `false`. Returns `true` only if every operand evaluates to `true`.
+2. **`||` (OR):** Evaluates operands **left to right** and **short-circuits** on the first `true`. Returns `false` only if every operand evaluates to `false`.
 3. **`!` (NOT):** Evaluates its operand and negates `true` ↔ `false`.
-4. **Error propagation:** In `strict` mode, if an evaluated operand raises an error, `&`, `|`, and `!` propagate that error immediately. `!` **never** converts an error into `true`.
-5. **Multiple entries in `ImplicitAnd` / `ComparisonObj`:** Evaluated left to right with the same short-circuit semantics as `&`.
+4. **Error propagation:** In `strict` mode, if an evaluated operand raises an error, `&&`, `||`, and `!` propagate that error immediately. `!` **never** converts an error into `true`.
+5. **Multiple entries in `ImplicitAnd` / `ComparisonObj`:** Evaluated left to right with the same short-circuit semantics as `&&`.
+6. **Not a value fallback:** Unlike JavaScript, `||` exists only inside predicates and combines conditions. To fall back between values, use `$coalesce`, which skips `MISSING` and `null` but keeps `false`, `0` and `""` (ADR-0004).
 
 Short-circuit guarantee example (safe in `strict` mode even when `age` is a string if guarded by an earlier condition, or when checking `$exists` before downstream comparisons).
 
 ---
 
-## 10. Adaptation & Expression Semantics Summary
+## 10. Transform & Expression Semantics Summary
 
-1. **Missing field in object output:** If an explicit output expression in `>` or `ObjectExpr` evaluates to `MISSING`, that key is omitted from the output object (ADR-0004).
+1. **Missing field in object output:** If an explicit output expression in an `ObjectExpr` evaluates to `MISSING`, that key is omitted from the output object (ADR-0004).
 2. **Missing value inside arrays:** Inside literal `ArrayExpr` (`[a, b]`), an element evaluating to `MISSING` is omitted (consistent with RFC 9535 nodelist behavior).
 3. **`$coalesce`:** Evaluates arguments left to right (short-circuiting on the first value that is neither `MISSING` nor `null`). Returns `MISSING` if every argument is `MISSING` or `null`. Full signature and edge cases are specified in `03-stdlib-v1.md` ([#5](https://github.com/samirdamle/jqt/issues/5)).
-4. **`$if`:** Evaluates `when` strictly as a `Query` predicate. Evaluates **only** the selected branch (`then` when `true`; `else` when `false`, or `MISSING` if `else` is omitted). Short-circuit evaluation ensures unchosen branches do not throw errors or consume step budget.
-5. **Number safety:** Arithmetic producing `NaN`, `Infinity`, or `-Infinity` raises `INVALID_NUMBER` (`strict`) or returns `MISSING` (`lenient`). Division by zero raises `DIVISION_BY_ZERO` (`strict`) or returns `MISSING` (`lenient`).
+4. **Conditional expressions (`{ "?", "=", ":" }`):** Evaluate `?` as a `Query` predicate against the current item. Evaluate **only** the selected branch: `=` (or the current item when `=` is absent) when `true`; `:` when `false`, or `MISSING` if `:` is absent. Unchosen branches do not throw errors or consume step budget. In `lenient` mode a predicate that raises a runtime error is `false`, so `:` is taken ([ADR-0011](../adr/0011-conditional-expressions-and-cases.md)).
+5. **`$cases`:** Tests branches in order and evaluates only the first matching branch; later branches are not evaluated. No match without a default yields `MISSING`.
+6. **Spread (`...`):** Copies from the current item before explicit sibling keys are evaluated; explicit keys replace spread values at the same key (spec `01` §3.4).
+7. **Top-level result:** The top-level document is a conditional over the root. A failed `?` without `:`, or a selected `=` / `:` that evaluates to `MISSING`, yields the non-match sentinel.
+8. **Number safety:** Arithmetic producing `NaN`, `Infinity`, or `-Infinity` raises `INVALID_NUMBER` (`strict`) or returns `MISSING` (`lenient`). Division by zero raises `DIVISION_BY_ZERO` (`strict`) or returns `MISSING` (`lenient`).
 
 ---
 
@@ -205,14 +219,14 @@ Every error is a JSON-serializable object:
 | Code | Phase(s) | Trigger | `strict` | `lenient` |
 |---|---|---|---|---|
 | `PARSE_ERROR` | `parse`, `validate` | Malformed JSON, invalid `as` identifier, reserved `as` name | Error | Error |
-| `INVALID_PATH` | `parse`, `validate` | Malformed reference/projection path, bad escape, negative index, wildcard/index in destination | Error | Error |
+| `INVALID_PATH` | `parse`, `validate` | Malformed reference/spread path, bad escape, negative index, wildcard/index in destination | Error | Error |
 | `FORBIDDEN_KEY` | `validate`, `eval` | Prototype-pollution key (`__proto__`, `constructor`, `prototype`) | Error | Error |
-| `SCHEMA_ERROR` | `validate` | Top-level `{}` or unknown keys, invalid `=` shape, mixed `$` and non-`$` keys, invalid arg structure or literal operator operand type | Error | Error |
-| `INVALID_OPERATOR` | `validate` | Bare `in`/`exists`/`contains`, unknown `$` query operator, empty `&`/`|` array | Error | Error |
-| `COLLISION_ERROR` | `validate` | Duplicate path in `=` array, duplicate or prefix-overlapping destination in `=` map | Error | Error |
+| `SCHEMA_ERROR` | `validate` | Top-level `{}` or unknown keys (including `>`), `:` without `?`, invalid `...` shape, mixed `$` and non-`$` keys, extra keys in a conditional or `$cases` branch, misplaced `$cases` default, invalid arg structure or literal operator operand type | Error | Error |
+| `INVALID_OPERATOR` | `validate` | Bare `in`/`exists`/`contains`, `=` as a comparison key, `&` or `\|` as a logical key, unknown query operator, empty `&&`/`\|\|` array | Error | Error |
+| `COLLISION_ERROR` | `validate` | Duplicate path in a `...` array, duplicate or prefix-overlapping destination in a `...` map | Error | Error |
 | `SHADOWED_BINDING` | `validate` | Nested `as` redeclares an active enclosing binding | Error | Error |
-| `UNKNOWN_FUNCTION` | `validate` | Unrecognized `$` function or unregistered `$ext.<ns>.<fn>` | Error | Error |
-| `ARITY_ERROR` | `validate`, `eval` | Wrong argument count or missing required named arg for a `$` function | Error | Error |
+| `UNKNOWN_FUNCTION` | `validate` | Unrecognized `$` function (including the removed `$if`) or unregistered `$ext.<ns>.<fn>` | Error | Error |
+| `ARITY_ERROR` | `validate`, `eval` | Wrong argument count, missing required named arg for a `$` function, or an empty `$cases` array | Error | Error |
 | `INVALID_REGEX` | `validate`, `eval` | Invalid or non-RE2-compatible regex pattern in `~` | Error | `false` (`eval` only) |
 | `INVALID_NUMBER` | `eval` | Non-finite number (`NaN`, `Infinity`, `-Infinity`) in input, comparison, or output | Error | `MISSING` |
 | `DIVISION_BY_ZERO` | `eval` | Numeric division or modulo by `0` | Error | `MISSING` |
@@ -238,7 +252,8 @@ Per [ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md), media type is
 1. **Deterministic `maxSteps` accounting:** Increment the step counter by `1` for each:
    - AST node evaluation (query operator, comparison, expression, literal, object field).
    - Path segment hop (dot, index, wildcard step).
-   - Loop iteration (`$map`, `$filter`, `$reduce`, `$some`, `$every`, `$none`, `$groupBy`, `$keyBy`, `$countBy`, `$uniqBy`, `$sortBy`, `$orderBy`, `$find`).
+   - Loop iteration (`$map`, `$filter`, `$reduce`, `$some`, `$every`, `$none`, `$groupBy`, `$keyBy`, `$countBy`, `$uniqBy`, `$sortBy`, `$orderBy`, `$find`), and each `$cases` branch tested.
+   - A conditional expression is one AST node; only its selected branch adds further steps.
    - Regex match attempt (`~`).
 2. **Compile-once API contract:**
    - `compile(query, options?) -> CompiledQuery` runs `parse` + `validate` + path parsing + RE2 regex compilation once and returns an immutable plan.

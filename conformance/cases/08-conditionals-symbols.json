@@ -1,0 +1,1396 @@
+{
+  "suite": "08-conditionals-symbols",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "cond-if-then-else",
+      "title": "Choose between two values",
+      "description": "{?, =, :} returns = when ? matches and : otherwise",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §1",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "name": "@name",
+          "tier": {
+            "?": {
+              "age": {
+                ">=": 18
+              }
+            },
+            "=": "Adult",
+            ":": "Minor"
+          }
+        }
+      },
+      "input": {
+        "name": "Bo",
+        "age": 12
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "name": "Bo",
+          "tier": "Minor"
+        }
+      }
+    },
+    {
+      "id": "cond-then-without-else-missing",
+      "title": "Omit a value when the condition fails",
+      "description": "{?, =} yields MISSING on no match, so the key is omitted",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §1; ADR-0004",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "name": "@name",
+          "vip": {
+            "?": {
+              "age": {
+                "$gte": 65
+              }
+            },
+            "=": true
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "name": "Ada"
+        }
+      }
+    },
+    {
+      "id": "cond-else-only-returns-item",
+      "title": "Keep the item or use a fallback",
+      "description": "{?, :} returns the current item when ? matches",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "orders": {
+            "$map": {
+              "input": "@orders",
+              "as": "o",
+              "value": {
+                "?": {
+                  "amount": {
+                    "$exists": true
+                  }
+                },
+                ":": "no amount"
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "orders": [
+          {
+            "id": 1,
+            "amount": 5
+          },
+          {
+            "id": 2
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "orders": [
+            {
+              "id": 1,
+              "amount": 5
+            },
+            "no amount"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cond-query-only-filters-in-map",
+      "title": "Filter and keep matching items in a map",
+      "description": "{?} returns the current item or MISSING, so $map drops non-matches",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §1, §4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "paid": {
+            "$map": {
+              "input": "@orders",
+              "as": "o",
+              "value": {
+                "?": {
+                  "status": {
+                    "==": "PAID"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID"
+          },
+          {
+            "id": 2,
+            "status": "OPEN"
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "paid": [
+            {
+              "id": 1,
+              "status": "PAID"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cond-then-only-always",
+      "title": "Use = without a condition",
+      "description": "{=} always returns its expression",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "x": {
+            "=": "@name"
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "x": "Ada"
+        }
+      }
+    },
+    {
+      "id": "cond-boolean-result",
+      "title": "Turn a condition into true or false",
+      "description": "A boolean is written {?, =: true, :: false}",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §1 rule 4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "adult": {
+            "?": {
+              "age": {
+                ">=": 18
+              }
+            },
+            "=": true,
+            ":": false
+          }
+        }
+      },
+      "input": {
+        "name": "Bo",
+        "age": 12
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "adult": false
+        }
+      }
+    },
+    {
+      "id": "cond-short-circuit",
+      "title": "Skip the branch that is not chosen",
+      "description": "Only the selected branch is evaluated, so an error in the other branch is not raised",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §1 rule 2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": {
+            "?": {
+              "age": {
+                ">=": 18
+              }
+            },
+            "=": "ok",
+            ":": {
+              "$divide": [
+                1,
+                0
+              ]
+            }
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "r": "ok"
+        }
+      }
+    },
+    {
+      "id": "cond-lenient-error-takes-else",
+      "title": "Take the else branch when a condition errors in Lenient mode",
+      "description": "A predicate that raises a runtime error is false in Lenient mode",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §8; ADR-0004",
+      "mode": "lenient",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": {
+            "?": {
+              "age": {
+                "$gte": 18
+              }
+            },
+            "=": "adult",
+            ":": "unknown"
+          }
+        }
+      },
+      "input": {
+        "age": "old"
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "r": "unknown"
+        }
+      }
+    },
+    {
+      "id": "cond-else-without-query-error",
+      "title": "Reject : without ?",
+      "description": "':' without '?' can never be reached",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §1 rule 1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "x": {
+            "=": 1,
+            ":": 2
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate",
+        "path": "$.=.x.:"
+      }
+    },
+    {
+      "id": "cond-extra-key-error",
+      "title": "Reject other keys in a conditional",
+      "description": "A conditional may contain only ?, = and :",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0012 §4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "x": {
+            "?": {
+              "age": {
+                "$gt": 1
+              }
+            },
+            "=": 1,
+            "label": "a"
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate",
+        "path": "$.=.x.label"
+      }
+    },
+    {
+      "id": "top-else-returns-fallback",
+      "title": "Return a fallback for non-matching records",
+      "description": "A top-level ':' is returned for a non-matching document instead of no match",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "age": {
+            ">=": 18
+          }
+        },
+        "=": {
+          "name": "@name"
+        },
+        ":": {
+          "name": "@name",
+          "minor": true
+        }
+      },
+      "input": {
+        "name": "Bo",
+        "age": 12
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "name": "Bo",
+          "minor": true
+        }
+      }
+    },
+    {
+      "id": "top-else-batch-keeps-all",
+      "title": "Keep every record in a batch with a fallback",
+      "description": "With ':', no record is dropped in batch mode",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §2",
+      "mode": "strict",
+      "execution": "batch",
+      "galleryFeatured": true,
+      "query": {
+        "?": {
+          "age": {
+            ">=": 18
+          }
+        },
+        "=": "@name",
+        ":": "(minor)"
+      },
+      "input": [
+        {
+          "name": "Ada",
+          "age": 36
+        },
+        {
+          "name": "Bo",
+          "age": 12
+        }
+      ],
+      "expected": {
+        "kind": "match",
+        "output": [
+          "Ada",
+          "(minor)"
+        ]
+      }
+    },
+    {
+      "id": "top-query-only-returns-input",
+      "title": "Return the input when only ? is given",
+      "description": "A document with only '?' returns a copy of the matching input",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "age": {
+            "$gt": 18
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "name": "Ada",
+          "age": 36
+        }
+      }
+    },
+    {
+      "id": "top-transform-scalar",
+      "title": "Return a single value",
+      "description": "The transform accepts any expression, not only an object",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §4",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": "@name"
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": "Ada"
+      }
+    },
+    {
+      "id": "top-transform-array",
+      "title": "Return a list",
+      "description": "The transform can be an array expression",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": [
+          "@name",
+          "@age"
+        ]
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          "Ada",
+          36
+        ]
+      }
+    },
+    {
+      "id": "top-transform-missing-is-no-match",
+      "title": "Treat a missing top-level result as no match",
+      "description": "At the top level, a result of MISSING is the non-match sentinel",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@email"
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "noMatch"
+      }
+    },
+    {
+      "id": "top-legacy-gt-root-error",
+      "title": "Reject the old > transform key",
+      "description": "'>' is no longer a top-level key; the transform is '='",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0012 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        ">": {
+          "name": "@name"
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate",
+        "path": "$.>"
+      }
+    },
+    {
+      "id": "top-else-without-query-error",
+      "title": "Reject a top-level : without ?",
+      "description": "A top-level ':' requires '?'",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §1 rule 1, §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@name",
+        ":": "x"
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate",
+        "path": "$.:"
+      }
+    },
+    {
+      "id": "pred-bare-path-in-filter",
+      "title": "Use plain field names inside a loop",
+      "description": "A bare path in $filter.where reads the current element",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "paid": {
+            "$filter": {
+              "input": "@orders",
+              "as": "o",
+              "where": {
+                "status": {
+                  "==": "PAID"
+                }
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID"
+          },
+          {
+            "id": 2,
+            "status": "OPEN"
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "paid": [
+            {
+              "id": 1,
+              "status": "PAID"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "pred-bare-path-beats-binding",
+      "title": "Reach a field that has the same name as the loop variable",
+      "description": "A bare key never resolves an 'as' binding, so a field named like the binding stays reachable",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": {
+            "$filter": {
+              "input": "@items",
+              "as": "x",
+              "where": {
+                "x": {
+                  "==": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "items": [
+          {
+            "x": 1
+          },
+          {
+            "x": 2
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "r": [
+            {
+              "x": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "pred-at-path-at-top-level",
+      "title": "Use @ paths in a top-level query",
+      "description": "@-prefixed keys are valid in every predicate, including the top-level ?",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "@age": {
+            "$gt": 18
+          },
+          "@@.name": {
+            "==": "Ada"
+          }
+        },
+        "=": "@name"
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": "Ada"
+      }
+    },
+    {
+      "id": "pred-root-path-in-loop",
+      "title": "Compare each item with a root field",
+      "description": "@@ reads the root from inside a loop predicate",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §3; ADR-0001",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "big": {
+            "$filter": {
+              "input": "@orders",
+              "as": "o",
+              "where": {
+                "amount": {
+                  ">": "@@.limit"
+                }
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "limit": 10,
+        "orders": [
+          {
+            "amount": 5
+          },
+          {
+            "amount": 20
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "big": [
+            {
+              "amount": 20
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "spread-in-map",
+      "title": "Copy fields of each item in a loop",
+      "description": "'...' inside $map copies from the current element",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0012 §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "rows": {
+            "$map": {
+              "input": "@orders",
+              "as": "o",
+              "value": {
+                "...": [
+                  "id",
+                  "amount"
+                ],
+                "paid": {
+                  "?": {
+                    "status": {
+                      "==": "PAID"
+                    }
+                  },
+                  "=": true,
+                  ":": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "orders": [
+          {
+            "id": 1,
+            "amount": 5,
+            "status": "PAID",
+            "note": "x"
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "rows": [
+            {
+              "id": 1,
+              "amount": 5,
+              "paid": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "spread-in-nested-object",
+      "title": "Copy fields into a nested object",
+      "description": "'...' is valid in any object literal and copies from the current item",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0012 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "who": {
+            "...": {
+              "name": "fullName"
+            }
+          },
+          "age": "@age"
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "who": {
+            "fullName": "Ada"
+          },
+          "age": 36
+        }
+      }
+    },
+    {
+      "id": "spread-explicit-key-overrides",
+      "title": "Let explicit fields replace copied ones",
+      "description": "An explicit sibling key replaces the spread value at the same key",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0012 §3; ADR-0002",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "...": true,
+          "age": {
+            "$add": [
+              "@age",
+              1
+            ]
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "name": "Ada",
+          "age": 37
+        }
+      }
+    },
+    {
+      "id": "spread-all-non-object-strict-error",
+      "title": "Reject spreading a non-object item",
+      "description": "'...': true requires the current item to be an object in Strict mode",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0012 §3; spec/02 §10",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": {
+            "$map": {
+              "input": "@tags",
+              "as": "t",
+              "value": {
+                "...": true
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "tags": [
+          "a"
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "cmp-symbolic-ordering",
+      "title": "Compare with >= and <",
+      "description": "The symbolic spellings >, >=, <, <= are valid ordering operators",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0012 §5",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "?": {
+          "age": {
+            ">=": 18,
+            "<": 65
+          },
+          "status": {
+            "!=": "INACTIVE"
+          }
+        },
+        "=": "@name"
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36,
+        "status": "ACTIVE"
+      },
+      "expected": {
+        "kind": "match",
+        "output": "Ada"
+      }
+    },
+    {
+      "id": "cmp-named-ordering",
+      "title": "Compare with $gte and $lt",
+      "description": "The named spellings $gt, $gte, $lt, $lte behave exactly like the symbols",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0012 §5",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "age": {
+            "$gte": 18,
+            "$lt": 65
+          },
+          "status": {
+            "!=": "INACTIVE"
+          }
+        },
+        "=": "@name"
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36,
+        "status": "ACTIVE"
+      },
+      "expected": {
+        "kind": "match",
+        "output": "Ada"
+      }
+    },
+    {
+      "id": "cmp-symbolic-strict-type-error",
+      "title": "Apply Strict typing to symbolic comparisons",
+      "description": "A symbolic ordering comparison of text and number raises TYPE_ERROR in Strict mode",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0012 §5 rule 1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "age": {
+            ">": 18
+          }
+        }
+      },
+      "input": {
+        "age": "36"
+      },
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "cmp-single-equals-rejected",
+      "title": "Reject = as a comparison",
+      "description": "Equality is '=='; a '=' comparison key raises INVALID_OPERATOR",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0012 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "name": {
+            "=": "Ada"
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_OPERATOR",
+        "phase": "validate",
+        "path": "$.?.name.="
+      }
+    },
+    {
+      "id": "logic-and-or",
+      "title": "Combine conditions with && and ||",
+      "description": "&& and || combine predicates with short-circuit evaluation",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0013 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "&&": [
+            {
+              "age": {
+                ">": 18
+              }
+            },
+            {
+              "||": [
+                {
+                  "name": {
+                    "==": "Ada"
+                  }
+                },
+                {
+                  "name": {
+                    "==": "Bo"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "=": "@name"
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": "Ada"
+      }
+    },
+    {
+      "id": "logic-single-ampersand-rejected",
+      "title": "Reject & as AND",
+      "description": "The single-character '&' raises INVALID_OPERATOR; use '&&'",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0013 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "&": [
+            {
+              "age": {
+                ">": 18
+              }
+            }
+          ]
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_OPERATOR",
+        "phase": "validate",
+        "path": "$.?.&"
+      }
+    },
+    {
+      "id": "logic-single-pipe-rejected",
+      "title": "Reject | as OR",
+      "description": "The single-character '|' raises INVALID_OPERATOR; use '||'",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0013 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "|": [
+            {
+              "age": {
+                ">": 18
+              }
+            }
+          ]
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_OPERATOR",
+        "phase": "validate",
+        "path": "$.?.|"
+      }
+    },
+    {
+      "id": "cases-first-match-wins",
+      "title": "Pick the first matching case",
+      "description": "$cases returns the first matching branch, in order",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §6",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "tier": {
+            "$cases": [
+              {
+                "?": {
+                  "age": {
+                    ">=": 65
+                  }
+                },
+                "=": "Senior"
+              },
+              {
+                "?": {
+                  "age": {
+                    ">=": 18
+                  }
+                },
+                "=": "Adult"
+              },
+              {
+                "=": "Minor"
+              }
+            ]
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "tier": "Adult"
+        }
+      }
+    },
+    {
+      "id": "cases-default-branch",
+      "title": "Fall through to the default case",
+      "description": "A final branch without '?' always matches",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §6",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "tier": {
+            "$cases": [
+              {
+                "?": {
+                  "age": {
+                    ">=": 65
+                  }
+                },
+                "=": "Senior"
+              },
+              {
+                "?": {
+                  "age": {
+                    ">=": 18
+                  }
+                },
+                "=": "Adult"
+              },
+              {
+                "=": "Minor"
+              }
+            ]
+          }
+        }
+      },
+      "input": {
+        "name": "Bo",
+        "age": 12
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "tier": "Minor"
+        }
+      }
+    },
+    {
+      "id": "cases-no-match-missing",
+      "title": "Omit the value when no case matches",
+      "description": "Without a default, no match yields MISSING",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §6",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "name": "@name",
+          "tier": {
+            "$cases": [
+              {
+                "?": {
+                  "age": {
+                    ">=": 65
+                  }
+                },
+                "=": "Senior"
+              }
+            ]
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "name": "Ada"
+        }
+      }
+    },
+    {
+      "id": "cases-short-circuit",
+      "title": "Skip cases after the first match",
+      "description": "Later branches are not evaluated once one matches",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §6",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": {
+            "$cases": [
+              {
+                "?": {
+                  "age": {
+                    ">": 1
+                  }
+                },
+                "=": "first"
+              },
+              {
+                "=": {
+                  "$divide": [
+                    1,
+                    0
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "r": "first"
+        }
+      }
+    },
+    {
+      "id": "cases-default-not-last-error",
+      "title": "Require the default case to be last",
+      "description": "A branch without '?' before other branches raises SCHEMA_ERROR",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §6 rule 3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": {
+            "$cases": [
+              {
+                "=": "x"
+              },
+              {
+                "?": {
+                  "age": {
+                    ">": 1
+                  }
+                },
+                "=": "y"
+              }
+            ]
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate",
+        "path": "$.=.r.$cases[0]"
+      }
+    },
+    {
+      "id": "cases-branch-else-error",
+      "title": "Reject : inside a case",
+      "description": "$cases branches cannot have ':'",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §6 rule 1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": {
+            "$cases": [
+              {
+                "?": {
+                  "age": {
+                    ">": 1
+                  }
+                },
+                "=": "y",
+                ":": "n"
+              }
+            ]
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate",
+        "path": "$.=.r.$cases[0].:"
+      }
+    },
+    {
+      "id": "cases-empty-error",
+      "title": "Reject an empty list of cases",
+      "description": "$cases requires at least one branch",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §6 rule 1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": {
+            "$cases": []
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "error",
+        "code": "ARITY_ERROR",
+        "phase": "validate",
+        "path": "$.=.r.$cases"
+      }
+    },
+    {
+      "id": "if-removed",
+      "title": "Reject the removed $if function",
+      "description": "$if is removed; conditionals use {?, =, :}",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0011 §7",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": {
+            "$if": {
+              "when": {
+                "@age": {
+                  "$gt": 1
+                }
+              },
+              "then": 1
+            }
+          }
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "error",
+        "code": "UNKNOWN_FUNCTION",
+        "phase": "validate",
+        "path": "$.=.r.$if"
+      }
+    }
+  ]
+}
