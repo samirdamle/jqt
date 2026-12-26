@@ -47,7 +47,7 @@ Rules:
 1. `":"` without `"?"` is unreachable and `MUST` raise `SCHEMA_ERROR` (`validate`).
 2. Only the selected branch is evaluated (short-circuit), matching today's `$if`. Unchosen branches neither raise errors nor consume steps.
 3. A conditional introduces no binding and does not change the current item.
-4. `{ "?": Q }` returns the current item, **not** a boolean, so that a nested conditional and a top-level document behave identically. A boolean is written `{ "?": Q, "=": true, ":": false }`.
+4. `{ "?": Q }` returns the current item, **not** a boolean, so that a nested conditional and a top-level document behave identically. A boolean is written `{ "?": Q, "=": true, ":": false }`. (Confirmed by the reviewer on 2026-12-26.)
 5. `MISSING` follows ADR-0004 unchanged: it is omitted from objects and arrays and skipped by `$coalesce`.
 
 ### 2. Top-level documents accept `":"`
@@ -55,7 +55,7 @@ Rules:
 For self-similarity, the top-level document grammar equals the conditional grammar (plus the optional `"$version"`):
 
 - Without `":"`, a non-matching document returns the non-match sentinel as today (ADR-0005). Batch and stream adapters drop it.
-- With `":"`, a non-matching document returns the value of `":"` instead, so no record is dropped.
+- With `":"`, a non-matching document returns the value of `":"` instead, so no record is dropped. (Confirmed by the reviewer on 2026-12-26.)
 
 The only difference between the two levels is what "no result" means: the **non-match sentinel** at the top level, and **`MISSING`** inside an expression.
 
@@ -137,11 +137,6 @@ Inference rules carry over from `$if`:
 - Without `":"` (or a `$cases` without a default), the result is optional (`?`). Assigning it to a required `$out` key raises `CONTRACT_ERROR`.
 - `$cases` infers the join of all branch types.
 - The ADR-0010 flow narrowing from `?` to the transform applies to nested conditionals the same way it applies at the top level.
-
-## Points for the reviewer to confirm
-
-1. **Top-level `":"` (Decision §2).** This follows from self-similarity, but it changes batch and stream results for documents that use it: non-matching records produce a value instead of being dropped.
-2. **`{ "?": Q }` returns the current item rather than a boolean (Decision §1, rule 4).** This keeps nested and top-level behavior identical, at the cost of a longer boolean form.
 
 ## Alternatives Considered
 
