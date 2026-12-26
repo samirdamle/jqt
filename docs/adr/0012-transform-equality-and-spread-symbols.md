@@ -1,6 +1,6 @@
 # ADR-0012: `=` for Transform, `==` for Equality, `...` for Spread
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-26, via PR #42)
 - **Date:** 2026-12-26
 - **Supersedes (in part):** [ADR-0002](0002-projection-renaming-and-collisions.md) (the `>` adaptation root and the `=` projection symbol; semantics unchanged), [ADR-0003](0003-query-operators-and-predicates.md) §1 (the `=` equality symbol)
 - **Related ADRs:** [ADR-0001](0001-references-scoping-and-path-grammar.md), [ADR-0004](0004-missing-values-type-coercion-and-errors.md), [ADR-0010](0010-typed-contracts-and-shapes.md), [ADR-0011](0011-conditional-expressions-and-cases.md)
@@ -169,7 +169,7 @@ The README example becomes:
   - Two spellings for four operators: every implementation and the conformance suite must cover both, and queries may mix styles.
   - Breaking change for nearly every existing query, including every conformance case and gallery example. It must land before v1.0 is published.
   - Output keys literally named `"="` or `"..."` now require `$object` or `$literal`.
-- **Follow-up (when accepted), kept in sync per the change checklist:**
+- **Follow-up, kept in sync per the change checklist:**
   - `docs/spec/01-grammar-and-paths.md`: document grammar, adaptation grammar, comparison keys, discrimination rules, forbidden-key list wording.
   - `docs/spec/02-operators-and-semantics.md`: `==` in §2 and all examples.
   - `docs/spec/03-stdlib-v1.md`, `docs/spec/04-pack-stats-v1.md`: examples.

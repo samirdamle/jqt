@@ -1,6 +1,6 @@
 # ADR-0002: Projection, Renaming, and Collision Precedence
 
-- **Status:** Accepted. [ADR-0012](0012-transform-equality-and-spread-symbols.md) (Proposed) would rename the `>` root to `=` and the `=` projection key to `...`; the semantics here are unchanged.
+- **Status:** Accepted; symbols superseded by [ADR-0012](0012-transform-equality-and-spread-symbols.md), which renames the `>` root to `=` and the `=` projection key to `...`. The semantics here still apply.
 - **Date:** 2026-12-19
 - **Proposal references:** §4, §10.3, §13 #4, #5, #6, #7
 - **Interview log:** [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md)

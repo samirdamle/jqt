@@ -834,6 +834,13 @@ All 14 initial design questions (plus §10.2 type coercion) were settled on 2026
 | 13 | Execution scope | Pure per-document core; array batch and streaming adapters on top; array ops inside documents | [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md) |
 | 14 | Error policy | Strict fail-fast default with structured errors; explicit opt-in `mode: "lenient"` | [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md) |
 | §10.2 | Type coercion | Strict types; lexical string compare; explicit conversions (`$date`, `$number`, `$string`, `$boolean`) | [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md) |
+| 15 | Symbols | `=` is the transform (was `>`), `==` is equality (was `=`), `...` copies fields (was `=` inside `>`) and works in any object literal | [ADR-0012](../adr/0012-transform-equality-and-spread-symbols.md) |
+| 16 | Comparison spellings | `>`, `>=`, `<`, `<=` accepted alongside `$gt`, `$gte`, `$lt`, `$lte`; docs show both side by side; formatters keep the author's spelling | [ADR-0012](../adr/0012-transform-equality-and-spread-symbols.md) |
+| 17 | Conditionals | A document is also an expression: `{"?": Q, "=": A, ":": B}` replaces `$if`; a bare `{"?": Q}` returns the current item; a top-level `:` returns the else value for non-matching records | [ADR-0011](../adr/0011-conditional-expressions-and-cases.md) |
+| 18 | Multiple branches | `$cases`: first matching branch wins; a final branch without `?` is the default | [ADR-0011](../adr/0011-conditional-expressions-and-cases.md) |
+| 19 | Predicate paths | In every predicate, a bare path reads the current item; `@` paths keep their ADR-0001 meaning | [ADR-0011](../adr/0011-conditional-expressions-and-cases.md) |
+
+Rows 1–14 record the original decisions in the symbols of their time. Under ADR-0012, read `>` as `=`, projection `=` as `...`, and equality `=` as `==`.
 | Typed contracts | JQT Shapes (`$in`/`$out`) | Optional minimal JSON shapes lowering to Draft 2020-12 JSON Schema; inference + `compile()` options first; warn on unknown `$in` paths, `CONTRACT_ERROR` on `$out` mismatches, warnings in `diagnostics[]` | [ADR-0010](../adr/0010-typed-contracts-and-shapes.md) |
 
 ---
