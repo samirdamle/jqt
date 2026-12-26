@@ -6,7 +6,7 @@ This directory records JQT's accepted architectural and language-specification d
 |---|---|---|---|
 | [ADR-0001](0001-references-scoping-and-path-grammar.md) | References, Scoping, and Path Grammar | Accepted | §5, §8, §10.5, §13 #1–#3 |
 | [ADR-0002](0002-projection-renaming-and-collisions.md) | Projection, Renaming, and Collision Precedence | Accepted (symbols superseded by ADR-0012) | §4, §10.3, §13 #4–#7 |
-| [ADR-0003](0003-query-operators-and-predicates.md) | Query Operators and Embedded Predicates | Accepted (superseded in part by ADR-0011, ADR-0012) | §3, §6.1, §11, §13 #8–#9 |
+| [ADR-0003](0003-query-operators-and-predicates.md) | Query Operators and Embedded Predicates | Accepted (superseded in part by ADR-0011, ADR-0012, ADR-0013) | §3, §6.1, §11, §13 #8–#9 |
 | [ADR-0004](0004-missing-values-type-coercion-and-errors.md) | Missing Values, Type Coercion, and Error Policy | Accepted | §10.1–§10.4, §13 #10, #14 |
 | [ADR-0005](0005-stdlib-extensions-and-execution-model.md) | Standard Library, Extensions, and Execution Model | Accepted | §7, §10.6–§10.7, §13 #11–#13 |
 | [ADR-0006](0006-demo-site-architecture.md) | GitHub Pages Demo Site Architecture | Accepted | [`demo-site-strategy.md`](../plans/demo-site-strategy.md), #6, #7 |
@@ -16,5 +16,6 @@ This directory records JQT's accepted architectural and language-specification d
 | [ADR-0010](0010-typed-contracts-and-shapes.md) | Typed Contracts and Minimal JQT Shapes | Accepted | [`typed-contracts-strategy.md`](../plans/typed-contracts-strategy.md) |
 | [ADR-0011](0011-conditional-expressions-and-cases.md) | Conditional Expressions with `?` / `=` / `:` and `$cases` | Accepted | §6.1; supersedes ADR-0003 §2 in part |
 | [ADR-0012](0012-transform-equality-and-spread-symbols.md) | `=` for Transform, `==` for Equality, `...` for Spread | Accepted | §2–§4, §11; supersedes ADR-0002 and ADR-0003 §1 symbols in part |
+| [ADR-0013](0013-logical-and-or-symbols.md) | `&&` and `\|\|` for Logical AND and OR | Accepted | §3.1, §11; supersedes ADR-0003 §1 and ADR-0012 §6 in part |
 
 Source interview: [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md).

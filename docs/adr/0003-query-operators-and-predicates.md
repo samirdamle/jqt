@@ -1,6 +1,6 @@
 # ADR-0003: Query Operators and Embedded Predicates
 
-- **Status:** Accepted; superseded in part by [ADR-0011](0011-conditional-expressions-and-cases.md), which replaces `$if` (§2), and [ADR-0012](0012-transform-equality-and-spread-symbols.md), which renames the `=` equality operator to `==` and adds `>`, `>=`, `<`, `<=` alongside the named comparisons (§1).
+- **Status:** Accepted; superseded in part by [ADR-0011](0011-conditional-expressions-and-cases.md), which replaces `$if` (§2), and [ADR-0012](0012-transform-equality-and-spread-symbols.md), which renames the `=` equality operator to `==` and adds `>`, `>=`, `<`, `<=` alongside the named comparisons (§1), and [ADR-0013](0013-logical-and-or-symbols.md), which renames the `&` and `|` logical operators to `&&` and `||` (§1).
 - **Date:** 2026-12-19
 - **Proposal references:** §3, §6.1, §11, §13 #8, #9
 - **Interview log:** [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md)
