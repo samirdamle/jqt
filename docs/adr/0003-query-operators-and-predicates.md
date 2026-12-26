@@ -1,6 +1,6 @@
 # ADR-0003: Query Operators and Embedded Predicates
 
-- **Status:** Accepted
+- **Status:** Accepted. Proposed changes: [ADR-0011](0011-conditional-expressions-and-cases.md) would replace `$if` (§2), and [ADR-0012](0012-transform-equality-and-spread-symbols.md) would rename the `=` equality operator to `==` (§1).
 - **Date:** 2026-12-19
 - **Proposal references:** §3, §6.1, §11, §13 #8, #9
 - **Interview log:** [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md)
