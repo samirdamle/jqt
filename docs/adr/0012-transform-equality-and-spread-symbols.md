@@ -60,7 +60,7 @@ Two problems:
 - Explicit sibling keys override spread values at the same destination, replacing rather than deep-merging (ADR-0002, spec `01` §3 rule 6).
 - Duplicate or prefix-overlapping destinations inside one `...` raise `COLLISION_ERROR` (`validate`), as before.
 
-**Placement.** `"..."` is valid as a key of **any object literal in expression position**, and copies from the **current item**: the root at the top level, the element inside `$map`, `$filter` and other loops. (Under ADR-0002 the projection key was valid only directly inside the top-level transform object; ADR-0011 extended it to the object under any `>`.) For example, inside a loop:
+**Placement.** `"..."` is valid as a key of **any object literal in expression position**, and copies from the **current item**: the root at the top level, the element inside `$map`, `$filter` and other loops. (Under ADR-0002 the projection key was valid only directly inside the top-level transform object; ADR-0011 extended it to the object under any `>`. Allowing it in every object literal was confirmed by the reviewer on 2026-12-26.) For example, inside a loop:
 
 ```json
 {
@@ -149,10 +149,6 @@ The README example becomes:
   }
 }
 ```
-
-## Points for the reviewer to confirm
-
-1. **`...` in any object literal (Decision §3).** This matches JavaScript, where spread works in any object literal, and removes the special rule about where projection is allowed. The narrower alternative is to allow `...` only directly inside the object under `=`.
 
 ## Alternatives Considered
 

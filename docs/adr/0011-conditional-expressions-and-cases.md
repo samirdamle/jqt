@@ -55,7 +55,7 @@ Rules:
 For self-similarity, the top-level document grammar equals the conditional grammar (plus the optional `"$version"`):
 
 - Without `":"`, a non-matching document returns the non-match sentinel as today (ADR-0005). Batch and stream adapters drop it.
-- With `":"`, a non-matching document returns the value of `":"` instead, so no record is dropped.
+- With `":"`, a non-matching document returns the value of `":"` instead, so no record is dropped. (Confirmed by the reviewer on 2026-12-26.)
 
 The only difference between the two levels is what "no result" means: the **non-match sentinel** at the top level, and **`MISSING`** inside an expression.
 
@@ -140,8 +140,7 @@ Inference rules carry over from `$if`:
 
 ## Points for the reviewer to confirm
 
-1. **Top-level `":"` (Decision §2).** This follows from self-similarity, but it changes batch and stream results for documents that use it: non-matching records produce a value instead of being dropped.
-2. **`{ "?": Q }` returns the current item rather than a boolean (Decision §1, rule 4).** This keeps nested and top-level behavior identical, at the cost of a longer boolean form.
+1. **`{ "?": Q }` returns the current item rather than a boolean (Decision §1, rule 4).** This keeps nested and top-level behavior identical, at the cost of a longer boolean form.
 
 ## Alternatives Considered
 
