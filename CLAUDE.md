@@ -6,19 +6,19 @@
 
 ## Mental model in one paragraph
 
-A JQT document is a JSON object with `?` (a predicate that picks which documents match) and/or `>` (a template that builds the output). Strings starting with `@` are references (`@` current item, `@@` root, `@alias` an `as` binding). Keys starting with `$` are functions (one `$` key per object). `{"$literal": x}` is the only escape. Evaluation is per document: if `?` is false the result is `noMatch`, otherwise `>` runs. Batch and stream modes are thin wrappers around that. `MISSING` is a sentinel separate from `null` and `false`: missing values are dropped from outputs and make comparisons false. Strict mode (the default) throws structured errors `{code, phase, path, message}`. Lenient mode is opt-in.
+A JQT document is a JSON object with `?` (a predicate that picks which documents match) and/or `=` (the transform: any expression), plus an optional `:` (the result for non-matching documents). The same `{?, =, :}` object is a conditional expression anywhere a value is expected, evaluated against the current item; `$cases` picks the first matching branch. In object literals, `"..."` spreads fields from the current item. Predicates use `==`, `!=`, `>`/`$gt` (and the other ordering pairs), `&&`, `||`, `!`; a bare predicate key reads the current item, an `@` key is a reference. Strings starting with `@` are references (`@` current item, `@@` root, `@alias` an `as` binding). Keys starting with `$` are functions (one `$` key per object). `{"$literal": x}` is the only escape. Evaluation is per document: if `?` is false the result is `:` or else `noMatch`; otherwise `=` runs, and a top-level `MISSING` result is also `noMatch`. Batch and stream modes are thin wrappers around that. `MISSING` is a sentinel separate from `null` and `false`: missing values are dropped from outputs and make comparisons false. Strict mode (the default) throws structured errors `{code, phase, path, message}`. Lenient mode is opt-in.
 
 ## Repository map
 
 | Path | What it holds |
 |---|---|
 | `docs/plans/jqt-proposal.md` | Original vision; §13 holds the decision table |
-| `docs/adr/0001`–`0009` | Accepted decisions (0006 playground, 0007 TS tooling, 0008 v1 hardening and compile API, 0009 `$stats` pack) |
+| `docs/adr/0001`–`0013` | Accepted decisions (0006 playground, 0007 TS tooling, 0008 v1 hardening and compile API, 0009 `$stats` pack, 0010 typed contracts, 0011 conditionals and `$cases`, 0012 `=` / `==` / `...` symbols, 0013 `&&` / `\|\|`) |
 | `docs/spec/01`–`04` + `*.json` | Normative grammar, truth tables, stdlib (17 Core + 31 Standard = 48), stats pack (12); JSON Schema and machine-readable manifests |
-| `conformance/cases/*.json` | 66 language-agnostic cases (57 core + 9 stats); also feed the playground gallery |
-| `packages/core/src` | Engine, zero Lodash. `path.ts` path parser/evaluator → `compiler.ts` parse+validate into a frozen AST (`types.ts`) → `evaluator.ts` (`evaluate`, `evaluateMany`, `evaluateStream`, `createJqtTransformStream`). Also `stdlib.ts` (built-ins + extension registry), `packs/stats.ts`, `values.ts` (`MISSING`, `deepEqual`, safe keys), `budget.ts` (steps/depth/timeout/output size), `regex.ts` (re2js), `errors.ts` (`JqtError`) |
+| `conformance/cases/*.json` | 107 language-agnostic cases (98 core + 9 stats; `08-conditionals-symbols.json` covers ADR-0011–0013); also feed the playground gallery |
+| `packages/core/src` | Engine, zero Lodash. `path.ts` path parser/evaluator → `compiler.ts` parse+validate into a frozen AST (`types.ts`; the document compiles to `query` / `transform` / `fallback`) → `evaluator.ts` (`evaluate`, `evaluateMany`, `evaluateStream`, `createJqtTransformStream`). Also `stdlib.ts` (built-ins + extension registry), `packs/stats.ts`, `values.ts` (`MISSING`, `deepEqual`, safe keys), `budget.ts` (steps/depth/timeout/output size), `regex.ts` (re2js), `errors.ts` (`JqtError`), `contracts.ts` / `shapes.ts` (ADR-0010 contracts and output inference) |
 | `packages/cli` | `jqt` CLI: `-q`/`-f` query, `-i` input, `--batch`, `--ndjson`, `--validate-only`, `--packs`; exit codes 0 match / 1 noMatch / 2 error |
-| `packages/playground` | Vite site for GitHub Pages; evaluation runs in a Web Worker; `helpers.ts` holds the testable logic (error explanations, quick fixes, URL-hash state, case export) |
+| `packages/playground` | Vite site for GitHub Pages; evaluation runs in a Web Worker; `helpers.ts` holds the testable logic (error explanations, quick fixes including the legacy-syntax upgrade, URL-hash state, case export) |
 | `benchmarks/` | Comparisons against jq, jsonata, jmespath (separate lockfile) |
 
 ## Commands
@@ -33,9 +33,9 @@ A JQT document is a JSON object with `?` (a predicate that picks which documents
 
 When semantics change, update all of these together: the ADR, `docs/spec/*.md`, `jqt-v1.schema.json`, `stdlib-v1.json` / `pack-stats-v1.json`, `conformance/cases`, the engine, and proposal §13.
 
-## Known doc drift (as of 2026-12-20)
+## Known doc drift (as of 2026-12-26)
 
-- Proposal §13 lists decisions only through ADR-0005. ADR-0006 to ADR-0009 are not reflected there.
-- `README.md` names ADR-0001–0008; ADR-0009 and the `$stats` pack are missing.
-- `conformance/README.md` does not list `07-pack-stats.json`, and its quality rules mention ADRs 0001–0005 only.
+- Proposal §13 has no rows for ADR-0006 to ADR-0010.
 - Spec headers in `docs/spec/01`–`03` still say "Draft".
+- ADR-0001 to ADR-0010 and the typed-contracts plan docs use the symbols of their time (`>`, `=` projection and equality, `&` / `|`, `$if`); ADR-0012 and ADR-0013 and the plan docs' syntax notes say how to read them.
+- ADR-0010's `$in` / `$out` contract names collide with the `$in` membership operator.

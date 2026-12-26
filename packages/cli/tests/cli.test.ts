@@ -40,16 +40,18 @@ describe("@jqt/cli", () => {
 
   it("evaluates inline query from stdin (match and noMatch)", async () => {
     const ok = makeIo({}, JSON.stringify({ name: "Ada", dept: "DEV" }));
-    expect(await runCli(["-q", '{"?":{"dept":{"=":"DEV"}},">":{"=":["name"]}}'], ok.io)).toBe(0);
+    expect(await runCli(["-q", '{"?":{"dept":{"==":"DEV"}},"=":{"...":["name"]}}'], ok.io)).toBe(0);
     expect(JSON.parse(ok.out[0] as string)).toEqual({ name: "Ada" });
 
     const miss = makeIo({}, JSON.stringify({ name: "Sam", dept: "OPS" }));
-    expect(await runCli(["-q", '{"?":{"dept":{"=":"DEV"}},">":{"=":["name"]}}'], miss.io)).toBe(1);
+    expect(await runCli(["-q", '{"?":{"dept":{"==":"DEV"}},"=":{"...":["name"]}}'], miss.io)).toBe(
+      1,
+    );
     expect(miss.out).toEqual([]);
   });
 
   it("supports --query-file, --input, --pretty, --batch, --ndjson, --validate-only", async () => {
-    const q = '{"?":{"n":{"$gt":1}},">":{"=":["id"]}}';
+    const q = '{"?":{"n":{"$gt":1}},"=":{"...":["id"]}}';
     const val = makeIo({ "q.json": q });
     expect(await runCli(["-f", "q.json", "--validate-only", "--pretty"], val.io)).toBe(0);
     expect(JSON.parse(val.out[0] as string)).toEqual({ valid: true, version: "1.0" });
@@ -75,12 +77,12 @@ describe("@jqt/cli", () => {
   it("supports --packs stats and rejects unknown packs", async () => {
     const ok = makeIo({}, JSON.stringify({ vals: [1, 2, 3, 4, 5] }));
     expect(
-      await runCli(["--packs", "stats", "-q", '{">":{"med":{"$stats.median":"@vals"}}}'], ok.io),
+      await runCli(["--packs", "stats", "-q", '{"=":{"med":{"$stats.median":"@vals"}}}'], ok.io),
     ).toBe(0);
     expect(JSON.parse(ok.out[0] as string)).toEqual({ med: 3 });
 
     const bad = makeIo({}, "{}");
-    expect(await runCli(["--packs", "unknown", "-q", '{">":{}}'], bad.io)).toBe(2);
+    expect(await runCli(["--packs", "unknown", "-q", '{"=":{}}'], bad.io)).toBe(2);
     expect((JSON.parse(bad.err[0] as string) as { code: string }).code).toBe("PARSE_ERROR");
   });
 
@@ -95,7 +97,7 @@ describe("@jqt/cli", () => {
       ["-m", "bogus"],
       ["-q", "{bad json"],
       ["-q", '{"?":{"role":{"in":["a"]}}}', "--validate-only"],
-      ["-q", '{">":{"a":1}}', "--batch"],
+      ["-q", '{"=":{"a":1}}', "--batch"],
       ["-f", "missing.json"],
     ];
     for (const argv of cases) {
@@ -111,8 +113,8 @@ describe("@jqt/cli", () => {
     const okFiles = {
       "q.json": JSON.stringify({
         "?": { price: { $gt: "@cost" } },
-        ">": {
-          "=": ["name"],
+        "=": {
+          "...": ["name"],
           margin: { $subtract: ["@price", "@cost"] },
         },
       }),
@@ -130,7 +132,7 @@ describe("@jqt/cli", () => {
 
     // Unknown $in path produces diagnostics on --validate-only and stderr on normal eval
     const warnFiles = {
-      "q.json": JSON.stringify({ ">": { name: "@nmae" } }),
+      "q.json": JSON.stringify({ "=": { name: "@nmae" } }),
       "in.json": JSON.stringify({ name: "string" }),
       "doc.json": JSON.stringify({ name: "Ada" }),
     };
@@ -156,7 +158,7 @@ describe("@jqt/cli", () => {
 
     // Output contract mismatch returns exit code 2 with CONTRACT_ERROR
     const mismatch = makeIo({
-      "q.json": JSON.stringify({ ">": { price: "@name" } }),
+      "q.json": JSON.stringify({ "=": { price: "@name" } }),
       "in.json": JSON.stringify({ name: "string" }),
       "out.json": JSON.stringify({ price: "number" }),
     });
@@ -172,8 +174,8 @@ describe("@jqt/cli", () => {
   it("supports --emit-shape and --emit-schema without reading input", async () => {
     const files = {
       "q.json": JSON.stringify({
-        ">": {
-          "=": ["name"],
+        "=": {
+          "...": ["name"],
           margin: { $subtract: ["@price", "@cost"] },
         },
       }),
@@ -208,7 +210,7 @@ describe("@jqt/cli", () => {
 
   it("supports --validate-input, --validate-output, and rejects bad schema JSON", async () => {
     const files = {
-      "q.json": JSON.stringify({ ">": { price: "@price" } }),
+      "q.json": JSON.stringify({ "=": { price: "@price" } }),
       "in.json": JSON.stringify({ price: "number" }),
       "out.json": JSON.stringify({ price: "number" }),
       "badDoc.json": JSON.stringify({ price: "free" }),

@@ -20,6 +20,11 @@ export interface ParsedPath {
   readonly raw: string;
   readonly root: "current" | "root";
   readonly segments: readonly PathSegment[];
+  /**
+   * True for a path written without `@` (a predicate field key or projection path). A bare path
+   * always reads the current item and never resolves an `as` binding (ADR-0011 §3).
+   */
+  readonly bare?: boolean;
 }
 
 const NAME_START = /^[A-Za-z_]$/;
@@ -170,7 +175,7 @@ export function parsePath(
     );
   }
 
-  return { raw, root, segments };
+  return options.requireAt ? { raw, root, segments } : { raw, root, segments, bare: true };
 }
 
 function readUnquotedName(

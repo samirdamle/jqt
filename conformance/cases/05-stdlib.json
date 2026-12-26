@@ -11,7 +11,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "name": {
             "$coalesce": [
               "@nick",
@@ -51,7 +51,7 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
+        "=": {
           "cleaned": {
             "$compact": [
               null,
@@ -86,7 +86,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "updated": {
             "$set": {
               "input": "@user",
@@ -126,7 +126,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "merged": {
             "$merge": [
               "@a",
@@ -180,7 +180,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "short": {
             "$mask": {
               "value": "abcd",
@@ -217,7 +217,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "d1": {
             "$date": "2026-01-15"
           },
@@ -246,7 +246,7 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
+        "=": {
           "total": {
             "$reduce": {
               "input": "@orders",
@@ -306,7 +306,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "avg": {
             "$mean": [
               10,
@@ -335,7 +335,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "n": {
             "$number": "NaN"
           }
@@ -358,7 +358,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "unique": {
             "$uniq": [
               {
@@ -401,7 +401,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "sub": {
             "$subtract": [
               10,
@@ -460,7 +460,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "bad": {
             "$divide": [
               10,
@@ -485,7 +485,7 @@
       "mode": "lenient",
       "execution": "document",
       "query": {
-        ">": {
+        "=": {
           "ok": 1,
           "bad": {
             "$divide": [

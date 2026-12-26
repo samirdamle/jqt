@@ -108,7 +108,7 @@ describe("fromJsonSchema & validateAgainstSchema", () => {
 
   it("keeps { type: 'string', id: 'number' } treated as a JQT Shape", () => {
     const q = compile(
-      { ">": { "=": ["type", "id"] } },
+      { "=": { "...": ["type", "id"] } },
       { in: { type: "string", id: "number" }, out: { type: "string", id: "number" } },
     );
     expect(q.diagnostics).toEqual([]);
@@ -116,7 +116,7 @@ describe("fromJsonSchema & validateAgainstSchema", () => {
 
   it("emits UNSUPPORTED_SCHEMA_KEYWORD warning for Draft keywords outside the subset", () => {
     const q = compile(
-      { ">": { a: "@a" } },
+      { "=": { a: "@a" } },
       {
         in: {
           $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -136,8 +136,8 @@ describe("static $in path warnings and proven input-type checks", () => {
   it("warns on unknown $in paths without throwing", () => {
     const q = compile(
       {
-        "?": { "usr.emial": { "=": "a@b.com" } },
-        ">": { "=": ["usr.name", "missing_key"] },
+        "?": { "usr.emial": { "==": "a@b.com" } },
+        "=": { "...": ["usr.name", "missing_key"] },
       },
       {
         in: {
@@ -152,14 +152,14 @@ describe("static $in path warnings and proven input-type checks", () => {
   });
 
   it("suppresses unknown-key warnings on wildcard record shapes", () => {
-    const q = compile({ ">": { val: "@anything" } }, { in: { "*": "number" } });
+    const q = compile({ "=": { val: "@anything" } }, { in: { "*": "number" } });
     expect(q.diagnostics).toEqual([]);
   });
 
   it("checks sub-paths on lexical bindings without warning on binding names", () => {
     const ok = compile(
       {
-        ">": {
+        "=": {
           names: { $map: { input: "@items", as: "it", value: "@it.name" } },
         },
       },
@@ -169,7 +169,7 @@ describe("static $in path warnings and proven input-type checks", () => {
 
     const bad = compile(
       {
-        ">": {
+        "=": {
           names: { $map: { input: "@items", as: "it", value: "@it.nmae" } },
         },
       },
@@ -180,13 +180,13 @@ describe("static $in path warnings and proven input-type checks", () => {
 
   it("throws CONTRACT_ERROR for proven incompatible built-in call inputs", () => {
     expectJqtError(
-      () => compile({ ">": { bad: { $subtract: ["@email", 1] } } }, { in: { email: "string" } }),
+      () => compile({ "=": { bad: { $subtract: ["@email", 1] } } }, { in: { email: "string" } }),
       "CONTRACT_ERROR",
       "validate",
     );
 
     expectJqtError(
-      () => compile({ ">": { bad: { $uppercase: "@price" } } }, { in: { price: "number" } }),
+      () => compile({ "=": { bad: { $uppercase: "@price" } } }, { in: { price: "number" } }),
       "CONTRACT_ERROR",
       "validate",
     );
@@ -194,7 +194,7 @@ describe("static $in path warnings and proven input-type checks", () => {
     expectJqtError(
       () =>
         compile(
-          { ">": { bad: { $map: { input: "@email", as: "x", value: "@x" } } } },
+          { "=": { bad: { $map: { input: "@email", as: "x", value: "@x" } } } },
           { in: { email: "string" } },
         ),
       "CONTRACT_ERROR",
@@ -203,7 +203,7 @@ describe("static $in path warnings and proven input-type checks", () => {
   });
 
   it("allows unproven 'any' inputs (gradual typing)", () => {
-    const q = compile({ ">": { diff: { $subtract: ["@a", 1] } } }, { in: { a: "any" } });
+    const q = compile({ "=": { diff: { $subtract: ["@a", 1] } } }, { in: { a: "any" } });
     expect(q.diagnostics).toEqual([]);
   });
 });
@@ -213,8 +213,8 @@ describe("static $out compatibility checks", () => {
     const q = compile(
       {
         "?": { price: { $gt: "@cost" } },
-        ">": {
-          "=": ["first_name"],
+        "=": {
+          "...": ["first_name"],
           margin: { $subtract: ["@price", "@cost"] },
           display: { $coalesce: ["@nick", "@first_name"] },
         },
@@ -247,7 +247,7 @@ describe("static $out compatibility checks", () => {
     // Missing required output field
     expectJqtError(
       () =>
-        compile({ ">": { name: "@name" } }, { in: baseIn, out: { name: "string", id: "number" } }),
+        compile({ "=": { name: "@name" } }, { in: baseIn, out: { name: "string", id: "number" } }),
       "CONTRACT_ERROR",
       "validate",
     );
@@ -257,14 +257,8 @@ describe("static $out compatibility checks", () => {
       () =>
         compile(
           {
-            ">": {
-              tag: {
-                $if: {
-                  when: { "@price": { $gt: 10 } },
-                  // biome-ignore lint/suspicious/noThenProperty: JQT $if syntax requires "then"
-                  then: "high",
-                },
-              },
+            "=": {
+              tag: { "?": { "@price": { $gt: 10 } }, "=": "high" },
             },
           },
           { in: baseIn, out: { tag: "string" } },
@@ -277,7 +271,7 @@ describe("static $out compatibility checks", () => {
     expectJqtError(
       () =>
         compile(
-          { ">": { nick: "@nick" } },
+          { "=": { nick: "@nick" } },
           { in: { nick: "string|null" }, out: { nick: "string" } },
         ),
       "CONTRACT_ERROR",
@@ -286,7 +280,7 @@ describe("static $out compatibility checks", () => {
 
     // Wrong primitive type
     expectJqtError(
-      () => compile({ ">": { price: "@name" } }, { in: baseIn, out: { price: "number" } }),
+      () => compile({ "=": { price: "@name" } }, { in: baseIn, out: { price: "number" } }),
       "CONTRACT_ERROR",
       "validate",
     );
@@ -295,7 +289,7 @@ describe("static $out compatibility checks", () => {
     expectJqtError(
       () =>
         compile(
-          { ">": { role: "@role" } },
+          { "=": { role: "@role" } },
           { in: baseIn, out: { role: { $enum: ["DEV", "OPS"] } } },
         ),
       "CONTRACT_ERROR",
@@ -306,7 +300,7 @@ describe("static $out compatibility checks", () => {
     expectJqtError(
       () =>
         compile(
-          { ">": { name: "@name", price: "@price" } },
+          { "=": { name: "@name", price: "@price" } },
           { in: baseIn, out: { name: "string" } },
         ),
       "CONTRACT_ERROR",
@@ -315,7 +309,7 @@ describe("static $out compatibility checks", () => {
 
     // Extra key allowed when $out has $open: true
     const open = compile(
-      { ">": { name: "@name", price: "@price" } },
+      { "=": { name: "@name", price: "@price" } },
       { in: baseIn, out: { name: "string", $open: true } },
     );
     expect(open.diagnostics).toEqual([]);
@@ -325,7 +319,7 @@ describe("static $out compatibility checks", () => {
     expectJqtError(
       () =>
         compile(
-          { ">": { diff: { $subtract: ["@a", "@b"] } } },
+          { "=": { diff: { $subtract: ["@a", "@b"] } } },
           { mode: "lenient", out: { diff: "number" } },
         ),
       "CONTRACT_ERROR",
@@ -335,12 +329,12 @@ describe("static $out compatibility checks", () => {
 
   it("fails fast if validateInput/validateOutput is enabled without a schema", () => {
     expectJqtError(
-      () => compile({ ">": { a: 1 } }, { validateInput: true }),
+      () => compile({ "=": { a: 1 } }, { validateInput: true }),
       "SCHEMA_ERROR",
       "validate",
     );
     expectJqtError(
-      () => compile({ ">": { a: 1 } }, { validateOutput: true }),
+      () => compile({ "=": { a: 1 } }, { validateOutput: true }),
       "SCHEMA_ERROR",
       "validate",
     );
@@ -359,7 +353,7 @@ describe("opt-in runtime boundary validation", () => {
     });
 
     const compiledIn = compile(
-      { "?": { price: { $gt: 0 } }, ">": { price: "@price" } },
+      { "?": { price: { $gt: 0 } }, "=": { price: "@price" } },
       {
         in: { price: "number" },
         out: { price: "number" },
@@ -389,7 +383,7 @@ describe("opt-in runtime boundary validation", () => {
 
     // Invalid runtime output via extension throws CONTRACT_ERROR (eval)
     const compiledOut = compile(
-      { ">": { label: { "$ext.demo.bad": 1 } } },
+      { "=": { label: { "$ext.demo.bad": 1 } } },
       { out: { label: "string" }, validateOutput: true, extensions },
     );
     expectJqtError(() => evaluate(compiledOut, {}), "CONTRACT_ERROR", "eval");
@@ -399,7 +393,7 @@ describe("opt-in runtime boundary validation", () => {
     const compiled = compile(
       {
         "?": { price: { $gt: "@cost" } },
-        ">": {
+        "=": {
           name: "@name",
           margin: { $subtract: ["@price", "@cost"] },
         },
@@ -438,14 +432,14 @@ describe("additional contract coverage (queries, projections, arrays, JSON Schem
     const q = compile(
       {
         "?": {
-          "&": [
-            { "|": [{ a: { "=": 1 } }, { missingOr: { "=": 2 } }] },
-            { "!": { missingNot: { "=": 3 } } },
+          "&&": [
+            { "||": [{ a: { "==": 1 } }, { missingOr: { "==": 2 } }] },
+            { "!": { missingNot: { "==": 3 } } },
             { rows: { $some: { as: "r", where: { "@r.badCol": { $gt: 0 } } } } },
           ],
         },
-        ">": {
-          "=": { a: "alpha", missingSrc: "beta" },
+        "=": {
+          "...": { a: "alpha", missingSrc: "beta" },
         },
       },
       { in: { a: "number", rows: [{ val: "number" }] } },
@@ -464,9 +458,9 @@ describe("additional contract coverage (queries, projections, arrays, JSON Schem
 
     const ok = compile(
       {
-        ">": {
+        "=": {
           filt: { $filter: { input: "@rows", as: "r", where: { "@r.id": { $gt: 0 } } } },
-          found: { $find: { input: "@rows", as: "r", where: { "@r.id": { "=": 1 } } } },
+          found: { $find: { input: "@rows", as: "r", where: { "@r.id": { "==": 1 } } } },
           tot: {
             $reduce: {
               input: "@rows",
@@ -489,31 +483,31 @@ describe("additional contract coverage (queries, projections, arrays, JSON Schem
     expect(ok.diagnostics).toEqual([]);
 
     expectJqtError(
-      () => compile({ ">": { x: { $round: { value: "@name" } } } }, { in: inShape }),
+      () => compile({ "=": { x: { $round: { value: "@name" } } } }, { in: inShape }),
       "CONTRACT_ERROR",
       "validate",
     );
     expectJqtError(
       () =>
         compile(
-          { ">": { x: { $mask: { value: "@price", keepStart: 1, keepEnd: 1 } } } },
+          { "=": { x: { $mask: { value: "@price", keepStart: 1, keepEnd: 1 } } } },
           { in: inShape },
         ),
       "CONTRACT_ERROR",
       "validate",
     );
     expectJqtError(
-      () => compile({ ">": { x: { $concat: ["@price", "x"] } } }, { in: inShape }),
+      () => compile({ "=": { x: { $concat: ["@price", "x"] } } }, { in: inShape }),
       "CONTRACT_ERROR",
       "validate",
     );
     expectJqtError(
-      () => compile({ ">": { x: { $sum: "@name" } } }, { in: inShape }),
+      () => compile({ "=": { x: { $sum: "@name" } } }, { in: inShape }),
       "CONTRACT_ERROR",
       "validate",
     );
     expectJqtError(
-      () => compile({ ">": { x: { $flatten: { input: "@name" } } } }, { in: inShape }),
+      () => compile({ "=": { x: { $flatten: { input: "@name" } } } }, { in: inShape }),
       "CONTRACT_ERROR",
       "validate",
     );
@@ -522,7 +516,7 @@ describe("additional contract coverage (queries, projections, arrays, JSON Schem
   it("checks enum-to-primitive, array-element, null-to-non-null, and JSON Schema $out", () => {
     // Enum assignable to matching primitive
     const okEnum = compile(
-      { ">": { role: "@role" } },
+      { "=": { role: "@role" } },
       { in: { role: { $enum: ["DEV", "OPS"] } }, out: { role: "string" } },
     );
     expect(okEnum.diagnostics).toEqual([]);
@@ -531,7 +525,7 @@ describe("additional contract coverage (queries, projections, arrays, JSON Schem
     expectJqtError(
       () =>
         compile(
-          { ">": { role: "@role" } },
+          { "=": { role: "@role" } },
           { in: { role: { $enum: ["DEV", null] } }, out: { role: "string" } },
         ),
       "CONTRACT_ERROR",
@@ -540,14 +534,14 @@ describe("additional contract coverage (queries, projections, arrays, JSON Schem
 
     // Array element mismatch
     expectJqtError(
-      () => compile({ ">": { xs: "@xs" } }, { in: { xs: ["string"] }, out: { xs: ["number"] } }),
+      () => compile({ "=": { xs: "@xs" } }, { in: { xs: ["string"] }, out: { xs: ["number"] } }),
       "CONTRACT_ERROR",
       "validate",
     );
 
     // Null literal rejected for non-null string
     expectJqtError(
-      () => compile({ ">": { a: null } }, { out: { a: "string" } }),
+      () => compile({ "=": { a: null } }, { out: { a: "string" } }),
       "CONTRACT_ERROR",
       "validate",
     );
@@ -563,7 +557,7 @@ describe("additional contract coverage (queries, projections, arrays, JSON Schem
       additionalProperties: false,
     };
     const okJsOut = compile(
-      { ">": { name: "@name" } },
+      { "=": { name: "@name" } },
       { in: { name: "string" }, out: jsonSchemaOut, validateOutput: true },
     );
     expect(evaluate(okJsOut, { name: "Ada" }).kind).toBe("match");
@@ -574,5 +568,48 @@ describe("additional contract coverage (queries, projections, arrays, JSON Schem
       "SCHEMA_ERROR",
       "validate",
     );
+  });
+
+  it("checks spread, conditional and $cases paths against the current item", () => {
+    const inShape: JqtShape = {
+      name: "string",
+      items: [{ id: "number", x: "number" }],
+    };
+    const warnings = (doc: unknown) =>
+      compile(doc, { in: inShape }).diagnostics.map((d) => [d.code, d.path]);
+    expect(
+      warnings({
+        "=": {
+          rows: {
+            $map: {
+              input: "@items",
+              as: "x",
+              value: { "...": ["id", "nope"], "...x": 1 },
+            },
+          },
+          renamed: { "...": { missing: "m" } },
+        },
+      }),
+    ).toEqual([
+      ["UNKNOWN_INPUT_PATH", '$.=.rows.$map.value["..."]'],
+      ["UNKNOWN_INPUT_PATH", '$.=.renamed["..."]'],
+    ]);
+    // A bare predicate key reads the element's own field "x", not the binding named "x".
+    expect(
+      warnings({
+        "=": {
+          r: { $filter: { input: "@items", as: "x", where: { x: { ">": 1 } } } },
+          c: { $cases: [{ "?": { ghost: { "==": 1 } }, "=": "@name" }, { "=": "@gone" }] },
+          k: { "?": { name: { "==": "a" } }, "=": "@name", ":": "@lost" },
+        },
+      }),
+    ).toEqual([
+      ["UNKNOWN_INPUT_PATH", "$.=.c.$cases[0].?.ghost"],
+      ["UNKNOWN_INPUT_PATH", "$.=.c.$cases[1].="],
+      ["UNKNOWN_INPUT_PATH", "$.=.k.:"],
+    ]);
+    expect(warnings({ "?": { name: { "==": "a" } }, "=": "@name", ":": "@other" })).toEqual([
+      ["UNKNOWN_INPUT_PATH", "$.:"],
+    ]);
   });
 });

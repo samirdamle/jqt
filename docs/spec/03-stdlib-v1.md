@@ -2,7 +2,7 @@
 
 - **Status:** Draft (PR for [#5](https://github.com/samirdamle/jqt/issues/5))
 - **Normative keywords:** `MUST`, `MUST NOT`, `SHOULD`, `MAY` follow RFC 2119.
-- **Authoritative ADRs:** [ADR-0001](../adr/0001-references-scoping-and-path-grammar.md), [ADR-0003](../adr/0003-query-operators-and-predicates.md), [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md), [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md)
+- **Authoritative ADRs:** [ADR-0001](../adr/0001-references-scoping-and-path-grammar.md), [ADR-0003](../adr/0003-query-operators-and-predicates.md), [ADR-0004](../adr/0004-missing-values-type-coercion-and-errors.md), [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md), [ADR-0011](../adr/0011-conditional-expressions-and-cases.md)
 - **Companion specs:** [`01-grammar-and-paths.md`](01-grammar-and-paths.md), [`02-operators-and-semantics.md`](02-operators-and-semantics.md)
 
 ---
@@ -23,7 +23,7 @@
 | Function | Parameter form | Return type | Purpose |
 |---|---|---|---|
 | `$literal` | `<json>` | `<json>` | Return value verbatim without `@` or `$` evaluation |
-| `$if` | `{ when, then, else? }` | `any \| MISSING` | Conditional expression reusing `?` predicate AST |
+| `$cases` | `Branch[]` (min 1) | `any \| MISSING` | First matching `{ "?", "=" }` branch; a final branch without `?` is the default |
 | `$coalesce` | `Expression[]` (min 1) | `any \| MISSING` | First value that is neither `MISSING` nor `null` |
 | `$get` | `{ input, path, default? }` | `any \| MISSING` | Read a path dynamically with optional fallback |
 | `$has` | `{ input, path }` | `boolean` | Test whether a path exists (distinguishes `MISSING` vs. `null`) |
@@ -43,10 +43,12 @@
 ### Detailed `Core` contracts and edge cases
 
 1. **`$literal`**: Returns its argument verbatim. No `@` reference parsing, no `$` dispatch, and no `MISSING` omission inside its payload. Always succeeds.
-2. **`$if`**:
-   - Required: `when` (expression query predicate), `then` (`Expression`). Optional: `else` (`Expression`).
-   - Short-circuits: evaluates only the chosen branch.
-   - If `when` is `false` and `else` is omitted, returns `MISSING`.
+2. **`$cases`** ([ADR-0011](../adr/0011-conditional-expressions-and-cases.md) §6):
+   - Required: a non-empty array of branches (`SCHEMA_ERROR` if not an array, `ARITY_ERROR` if empty). Each branch is a conditional expression with `"?"` and/or `"="` and no `":"` (`SCHEMA_ERROR` otherwise).
+   - Tests branches in order and returns the first match; later branches are not evaluated. A matching branch without `"="` returns the current item.
+   - A branch without `"?"` is the default and `MUST` be last (`SCHEMA_ERROR` otherwise). With no match and no default, returns `MISSING`.
+   - Example: `{"$cases": [{"?": {"age": {">=": 65}}, "=": "Senior"}, {"?": {"age": {"$gte": 18}}, "=": "Adult"}, {"=": "Minor"}]}`.
+   - Two-way conditionals are written as a conditional expression, `{"?": Q, "=": E, ":": F}` (spec `01` §3.2). `$if` was removed before v1.0.
 3. **`$coalesce`**:
    - Required: non-empty array of expressions (`ARITY_ERROR` if empty).
    - Evaluates left to right and short-circuits on the first value that is neither `MISSING` nor `null`.
@@ -250,4 +252,4 @@ Implementations `SHOULD` enforce these configurable defaults (violations raise `
 
 ## 7. Schema Note for Issue #6
 
-When writing the conformance test suite ([#6](https://github.com/samirdamle/jqt/issues/6)), tighten `docs/spec/jqt-v1.schema.json` to add explicit structural validation for `$reduce`'s named arguments (`input`, `as`, `acc`, `initial`, `value`) alongside `$if`, `$map`, and `$filter`.
+When writing the conformance test suite ([#6](https://github.com/samirdamle/jqt/issues/6)), tighten `docs/spec/jqt-v1.schema.json` to add explicit structural validation for `$reduce`'s named arguments (`input`, `as`, `acc`, `initial`, `value`) alongside `$cases`, `$map`, and `$filter`.

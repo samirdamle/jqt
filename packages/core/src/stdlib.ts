@@ -24,7 +24,7 @@ import {
 
 export const CORE_FUNCTION_NAMES: ReadonlySet<string> = new Set([
   "$literal",
-  "$if",
+  "$cases",
   "$coalesce",
   "$get",
   "$has",

@@ -6,10 +6,10 @@ import { evalSegments, type ParsedPath, setDestination } from "./path.js";
 import { compileRegex, testRegex } from "./regex.js";
 import { callBuiltin, invokeExtension } from "./stdlib.js";
 import type {
-  AdaptationAst,
   ClauseTrace,
   ComparisonEntryAst,
   CompiledQuery,
+  ConditionalAst,
   EvalOptions,
   EvalResult,
   ExprAst,
@@ -39,6 +39,8 @@ interface EvalCtx {
   readonly mode: Mode;
   readonly budget: BudgetTracker;
   readonly traces: ClauseTrace[] | undefined;
+  /** Filled for the fields of the top-level transform object when tracing. */
+  readonly provenance: Record<string, ProvenanceKind> | undefined;
 }
 
 function resolveRef(
@@ -56,7 +58,8 @@ function resolveRef(
     return current;
   }
   const first = parsed.segments[0];
-  if (first?.kind === "key" && scope.has(first.key)) {
+  // A bare predicate path never resolves a binding (ADR-0011 §3).
+  if (!parsed.bare && first?.kind === "key" && scope.has(first.key)) {
     const bound = scope.get(first.key) as RuntimeValue;
     return evalSegments(bound, parsed.segments.slice(1), ctx.mode, ctx.budget, errPath);
   }
@@ -115,7 +118,7 @@ function evalComparison(
   }
 
   switch (op) {
-    case "=":
+    case "==":
       return deepEqual(lhs, rhsVal);
     case "!=":
       return !deepEqual(lhs, rhsVal);
@@ -236,7 +239,7 @@ function evalQuery(
           for (const comp of clause.comparisons) {
             const passed = evalComparison(lhs, comp, scope, current, ctx);
             if (ctx.traces) {
-              ctx.traces.push({ path: clause.path.raw, op: comp.op, passed });
+              ctx.traces.push({ path: clause.path.raw, op: comp.written, passed });
             }
             if (!passed) return false;
           }
@@ -272,27 +275,18 @@ function evalExpr(
         }
         return out;
       }
-      case "object": {
-        const out: JsonObject = {};
-        for (const entry of expr.entries) {
-          assertSafeKey(entry.key, "eval", `${expr.errPath}.${entry.key}`);
-          const val = evalExpr(entry.value, scope, current, ctx);
-          if (val !== MISSING) {
-            Object.defineProperty(out, entry.key, {
-              value: val,
-              enumerable: true,
-              writable: true,
-              configurable: true,
-            });
+      case "object":
+        return evalObject(expr, scope, current, ctx);
+      case "cond":
+        return evalConditional(expr, scope, current, ctx);
+      case "cases":
+        for (const branch of expr.branches) {
+          ctx.budget.step(branch.errPath);
+          if (!branch.query || evalQuery(branch.query, scope, current, ctx)) {
+            return evalBranch(branch, scope, current, ctx);
           }
         }
-        return out;
-      }
-      case "if": {
-        const cond = evalQuery(expr.when, scope, current, ctx);
-        if (cond) return evalExpr(expr.thenExpr, scope, current, ctx);
-        return expr.elseExpr ? evalExpr(expr.elseExpr, scope, current, ctx) : MISSING;
-      }
+        return MISSING;
       case "map": {
         const input = evalExpr(expr.input, scope, current, ctx);
         if (!Array.isArray(input)) {
@@ -448,6 +442,87 @@ function evalExpr(
   }
 }
 
+/** The value of a conditional whose `?` matched, or that has none (ADR-0011 §1). */
+function evalBranch(
+  cond: ConditionalAst,
+  scope: Map<string, RuntimeValue>,
+  current: RuntimeValue,
+  ctx: EvalCtx,
+): RuntimeValue {
+  if (cond.thenExpr) return evalExpr(cond.thenExpr, scope, current, ctx);
+  return current === MISSING ? MISSING : deepClone(current, cond.errPath);
+}
+
+function evalConditional(
+  cond: ConditionalAst,
+  scope: Map<string, RuntimeValue>,
+  current: RuntimeValue,
+  ctx: EvalCtx,
+): RuntimeValue {
+  if (!cond.query || evalQuery(cond.query, scope, current, ctx)) {
+    return evalBranch(cond, scope, current, ctx);
+  }
+  return cond.elseExpr ? evalExpr(cond.elseExpr, scope, current, ctx) : MISSING;
+}
+
+function defineField(out: JsonObject, key: string, value: JsonValue): void {
+  Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
+/** An object literal: `"..."` spread from the current item, then explicit fields (ADR-0012 §3). */
+function evalObject(
+  expr: Extract<ExprAst, { kind: "object" }>,
+  scope: Map<string, RuntimeValue>,
+  current: RuntimeValue,
+  ctx: EvalCtx,
+): JsonObject {
+  const out: JsonObject = {};
+  const provenance = expr === ctx.compiled.transform ? ctx.provenance : undefined;
+  const { spread } = expr;
+  const spreadPath = `${expr.errPath}["..."]`;
+
+  if (spread.kind === "all") {
+    if (isPlainObject(current)) {
+      const cloned = deepClone(current, spreadPath) as JsonObject;
+      for (const k of Object.keys(cloned)) {
+        defineField(out, k, cloned[k] as JsonValue);
+        if (provenance) provenance[k] = "copy";
+      }
+    } else if (ctx.mode === "strict") {
+      throw jqtError("TYPE_ERROR", "eval", spreadPath, '"...": true requires an object');
+    }
+  } else if (spread.kind === "pick") {
+    for (const p of spread.paths) {
+      const val = evalSegments(current, p.segments, ctx.mode, ctx.budget, spreadPath);
+      if (val !== MISSING) {
+        setDestination(out, p.segments, deepClone(val, spreadPath), spreadPath);
+        const top = p.segments[0];
+        if (provenance && top?.kind === "key") provenance[top.key] = "copy";
+      }
+    }
+  } else if (spread.kind === "rename") {
+    for (const m of spread.mappings) {
+      const val = evalSegments(current, m.from.segments, ctx.mode, ctx.budget, spreadPath);
+      if (val !== MISSING) {
+        setDestination(out, m.to.segments, deepClone(val, spreadPath), spreadPath);
+        const top = m.to.segments[0];
+        if (provenance && top?.kind === "key") provenance[top.key] = "rename";
+      }
+    }
+  }
+
+  for (const entry of expr.entries) {
+    assertSafeKey(entry.key, "eval", `${expr.errPath}.${entry.key}`);
+    const val = evalExpr(entry.value, scope, current, ctx);
+    if (val !== MISSING) {
+      const existed = hasOwn(out, entry.key);
+      defineField(out, entry.key, val);
+      if (provenance) provenance[entry.key] = existed ? "override" : "explicit";
+    }
+  }
+  return out;
+}
+
 function evalByCall(
   expr: Extract<ExprAst, { kind: "byCall" }>,
   items: JsonArray,
@@ -591,91 +666,6 @@ function evalByCall(
   return keyed.map((entry) => deepClone(entry.item, errPath));
 }
 
-function evalAdaptation(
-  adaptation: AdaptationAst,
-  root: JsonValue,
-  ctx: EvalCtx,
-  provenance: Record<string, ProvenanceKind> | undefined,
-): JsonObject {
-  const out: JsonObject = {};
-  const { projection } = adaptation;
-
-  if (projection.kind === "all") {
-    if (!isPlainObject(root)) {
-      if (ctx.mode === "strict") {
-        throw jqtError(
-          "TYPE_ERROR",
-          "eval",
-          `${adaptation.errPath}.=`,
-          '"=": true requires an object input',
-        );
-      }
-    } else {
-      const cloned = deepClone(root, `${adaptation.errPath}.=`) as JsonObject;
-      for (const k of Object.keys(cloned)) {
-        Object.defineProperty(out, k, {
-          value: cloned[k],
-          enumerable: true,
-          writable: true,
-          configurable: true,
-        });
-        if (provenance) provenance[k] = "copy";
-      }
-    }
-  } else if (projection.kind === "pick") {
-    for (const p of projection.paths) {
-      const val = evalSegments(root, p.segments, ctx.mode, ctx.budget, `${adaptation.errPath}.=`);
-      if (val !== MISSING) {
-        setDestination(
-          out,
-          p.segments,
-          deepClone(val, `${adaptation.errPath}.=`),
-          `${adaptation.errPath}.=`,
-        );
-        const top = p.segments[0];
-        if (provenance && top?.kind === "key") provenance[top.key] = "copy";
-      }
-    }
-  } else if (projection.kind === "rename") {
-    for (const m of projection.mappings) {
-      const val = evalSegments(
-        root,
-        m.from.segments,
-        ctx.mode,
-        ctx.budget,
-        `${adaptation.errPath}.=`,
-      );
-      if (val !== MISSING) {
-        setDestination(
-          out,
-          m.to.segments,
-          deepClone(val, `${adaptation.errPath}.=`),
-          `${adaptation.errPath}.=`,
-        );
-        const top = m.to.segments[0];
-        if (provenance && top?.kind === "key") provenance[top.key] = "rename";
-      }
-    }
-  }
-
-  const scope = new Map<string, RuntimeValue>();
-  for (const entry of adaptation.entries) {
-    const val = evalExpr(entry.value, scope, root, ctx);
-    if (val !== MISSING) {
-      const existed = hasOwn(out, entry.key);
-      Object.defineProperty(out, entry.key, {
-        value: val,
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
-      if (provenance) provenance[entry.key] = existed ? "override" : "explicit";
-    }
-  }
-
-  return out;
-}
-
 export function evaluate(
   compiled: CompiledQuery,
   doc: unknown,
@@ -692,23 +682,34 @@ export function evaluate(
   }
   const budget = new BudgetTracker(compiled.budgets);
   const traces = evalOptions.trace ? [] : undefined;
-  const ctx: EvalCtx = { compiled, root: doc, mode: compiled.mode, budget, traces };
-
-  if (compiled.query) {
-    const matched = evalQuery(compiled.query, new Map(), doc, ctx);
-    if (!matched) {
-      const base = {
-        kind: "noMatch" as const,
-        telemetry: { steps: budget.steps, elapsedMs: budget.elapsedMs(), outputBytes: 0 },
-      };
-      return traces ? { ...base, trace: traces } : base;
-    }
-  }
-
   const provenance = evalOptions.trace ? ({} as Record<string, ProvenanceKind>) : undefined;
-  const output: JsonValue = compiled.adaptation
-    ? evalAdaptation(compiled.adaptation, doc, ctx, provenance)
-    : deepClone(doc, "$");
+  const ctx: EvalCtx = { compiled, root: doc, mode: compiled.mode, budget, traces, provenance };
+  const noMatch = (): EvalResult => {
+    const base = {
+      kind: "noMatch" as const,
+      telemetry: { steps: budget.steps, elapsedMs: budget.elapsedMs(), outputBytes: 0 },
+    };
+    return traces ? { ...base, trace: traces } : base;
+  };
+
+  // The document is a conditional over the root (ADR-0011 §2). "No result" at the top level is
+  // the non-match sentinel: a failed `?` without `:`, or a branch that evaluates to MISSING.
+  const scope = new Map<string, RuntimeValue>();
+  const matched = compiled.query ? evalQuery(compiled.query, scope, doc, ctx) : true;
+  let result: RuntimeValue;
+  if (matched) {
+    result = compiled.transform
+      ? evalExpr(compiled.transform, scope, doc, ctx)
+      : deepClone(doc, "$");
+  } else if (compiled.fallback) {
+    result = evalExpr(compiled.fallback, scope, doc, ctx);
+  } else {
+    return noMatch();
+  }
+  if (result === MISSING) {
+    return noMatch();
+  }
+  const output: JsonValue = result;
 
   if (compiled.validateOutput && compiled.outputSchema) {
     const res = validateAgainstSchema(output, compiled.outputSchema, "$");
@@ -726,7 +727,7 @@ export function evaluate(
   return {
     ...base,
     ...(traces ? { trace: traces } : {}),
-    ...(provenance ? { provenance } : {}),
+    ...(provenance && compiled.transform?.kind === "object" ? { provenance } : {}),
   };
 }
 

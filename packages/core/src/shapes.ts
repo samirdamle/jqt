@@ -1,6 +1,6 @@
 import { jqtError } from "./errors.js";
 import { type PathSegment, parsePath } from "./path.js";
-import type { AdaptationAst, CompiledQuery, ExprAst, QueryAst } from "./types.js";
+import type { CompiledQuery, ConditionalAst, ExprAst, QueryAst } from "./types.js";
 import {
   assertSafeKey,
   hasOwn,
@@ -641,7 +641,7 @@ function applyNarrowing(root: InferredType, query: QueryAst | undefined): Inferr
         if (comp.op === "$exists" && comp.rhs.kind === "literal" && comp.rhs.value === true) {
           narrowed = { shape: narrowed.shape, optional: false };
           changed = true;
-        } else if (comp.op === "=" && comp.rhs.kind === "literal" && comp.rhs.value !== null) {
+        } else if (comp.op === "==" && comp.rhs.kind === "literal" && comp.rhs.value !== null) {
           narrowed = { shape: primitiveKindOfValue(comp.rhs.value), optional: false };
           changed = true;
         } else if (comp.op === "!=" && comp.rhs.kind === "literal" && comp.rhs.value === null) {
@@ -686,14 +686,14 @@ function applyNarrowing(root: InferredType, query: QueryAst | undefined): Inferr
 }
 
 function resolveRefType(
-  path: { root: "current" | "root"; segments: readonly PathSegment[] },
+  path: { root: "current" | "root"; segments: readonly PathSegment[]; bare?: boolean },
   ctx: InferCtx,
 ): InferredType {
   if (path.root === "root") {
     return readPathFromType(ctx.root, path.segments);
   }
   const first = path.segments[0];
-  if (first?.kind === "key") {
+  if (!path.bare && first?.kind === "key") {
     const bound = ctx.bindings.get(first.key);
     if (bound) {
       return readPathFromType(bound, path.segments.slice(1));
@@ -1022,19 +1022,23 @@ function inferExpr(expr: ExprAst, ctx: InferCtx): InferredType {
       }
       return { shape: [acc], optional: false };
     }
-    case "object": {
-      const fields = new Map<string, InferredType>();
-      for (const entry of expr.entries) {
-        fields.set(entry.key, inferExpr(entry.value, ctx));
-      }
-      return { shape: fieldsToShapeObject(fields), optional: false };
-    }
-    case "if": {
-      const thenType = inferExpr(expr.thenExpr, ctx);
-      if (!expr.elseExpr) {
-        return { shape: thenType.shape, optional: true };
-      }
+    case "object":
+      return { shape: inferObject(expr, ctx), optional: false };
+    case "cond": {
+      if (!expr.query) return inferBranch(expr, ctx);
+      const thenType = inferBranch(expr, ctx);
+      if (!expr.elseExpr) return { shape: thenType.shape, optional: true };
       return joinTypes(thenType, inferExpr(expr.elseExpr, ctx));
+    }
+    case "cases": {
+      let acc: InferredType | undefined;
+      for (const branch of expr.branches) {
+        const t = inferBranch(branch, ctx);
+        acc = acc ? joinTypes(acc, t) : t;
+      }
+      const hasDefault = expr.branches.some((b) => !b.query);
+      const joined = acc as InferredType;
+      return hasDefault ? joined : { shape: joined.shape, optional: true };
     }
     case "map": {
       const inputType = inferExpr(expr.input, ctx);
@@ -1086,46 +1090,43 @@ function inferExpr(expr: ExprAst, ctx: InferCtx): InferredType {
   }
 }
 
-function inferAdaptation(
-  adaptation: AdaptationAst,
-  narrowedRoot: InferredType,
-  compiled: CompiledQuery,
-): JqtShape {
+/**
+ * The type of a conditional branch once its `?` has matched. Flow narrowing from `?` applies to
+ * the current item, as it does from a top-level `?` to the root (ADR-0011 §9).
+ */
+function inferBranch(cond: ConditionalAst, ctx: InferCtx): InferredType {
+  const current = applyNarrowing(ctx.current, cond.query);
+  if (!cond.thenExpr) return current;
+  return inferExpr(cond.thenExpr, { ...ctx, current });
+}
+
+/** An object literal: `"..."` spread fields from the current item, then explicit fields. */
+function inferObject(expr: Extract<ExprAst, { kind: "object" }>, ctx: InferCtx): JqtShape {
   const fields = new Map<string, InferredType>();
   let wildcard: InferredType | undefined;
   let explicitOpen: boolean | undefined;
   let explicitClosed: boolean | undefined;
 
-  const { projection } = adaptation;
-  if (projection.kind === "all" && isPlainShapeObject(narrowedRoot.shape)) {
-    const rootInfo = getObjectEntries(narrowedRoot.shape);
-    for (const [k, v] of rootInfo.fields.entries()) {
+  const { spread } = expr;
+  if (spread.kind === "all" && isPlainShapeObject(ctx.current.shape)) {
+    const info = getObjectEntries(ctx.current.shape);
+    for (const [k, v] of info.fields.entries()) {
       fields.set(k, v);
     }
-    wildcard = rootInfo.wildcard;
-    explicitOpen = rootInfo.explicitOpen;
-    explicitClosed = rootInfo.explicitClosed;
-  } else if (projection.kind === "pick") {
-    for (const p of projection.paths) {
-      const t = readPathFromType(narrowedRoot, p.segments);
-      setPathInFields(fields, p.segments, t);
+    wildcard = info.wildcard;
+    explicitOpen = info.explicitOpen;
+    explicitClosed = info.explicitClosed;
+  } else if (spread.kind === "pick") {
+    for (const p of spread.paths) {
+      setPathInFields(fields, p.segments, readPathFromType(ctx.current, p.segments));
     }
-  } else if (projection.kind === "rename") {
-    for (const m of projection.mappings) {
-      const t = readPathFromType(narrowedRoot, m.from.segments);
-      setPathInFields(fields, m.to.segments, t);
+  } else if (spread.kind === "rename") {
+    for (const m of spread.mappings) {
+      setPathInFields(fields, m.to.segments, readPathFromType(ctx.current, m.from.segments));
     }
   }
 
-  const ctx: InferCtx = {
-    mode: compiled.mode,
-    compiled,
-    root: narrowedRoot,
-    current: narrowedRoot,
-    bindings: new Map(),
-  };
-
-  for (const entry of adaptation.entries) {
+  for (const entry of expr.entries) {
     const valType = inferExpr(entry.value, ctx);
     const existing = fields.get(entry.key);
     if (existing && valType.optional) {
@@ -1148,12 +1149,26 @@ export function inferOutput(compiled: CompiledQuery, inputShape?: JqtShape): Jqt
       : { shape: { "*": "any" }, optional: false };
 
   const narrowedRoot = applyNarrowing(rootType, compiled.query);
+  const ctxFor = (root: InferredType): InferCtx => ({
+    mode: compiled.mode,
+    compiled,
+    root,
+    current: root,
+    bindings: new Map(),
+  });
 
-  if (!compiled.adaptation) {
-    return inputShape !== undefined ? narrowedRoot.shape : "any";
+  // The matched branch: `=`, or the (narrowed) input itself when `=` is absent.
+  let matched: JqtShape;
+  if (compiled.transform) {
+    matched = inferExpr(compiled.transform, ctxFor(narrowedRoot)).shape;
+  } else {
+    matched = inputShape !== undefined ? narrowedRoot.shape : "any";
   }
-
-  return inferAdaptation(compiled.adaptation, narrowedRoot, compiled);
+  if (!compiled.fallback) {
+    return matched;
+  }
+  // With `:`, non-matching documents produce the fallback instead (ADR-0011 §2).
+  return joinShapes(matched, inferExpr(compiled.fallback, ctxFor(rootType)).shape);
 }
 
 export function inferOutputSchema(

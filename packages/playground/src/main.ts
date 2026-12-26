@@ -43,6 +43,7 @@ const GALLERY_FILTERS = [
   { id: "missing-types-errors", label: formatCategoryLabel("missing-types-errors") },
   { id: "stdlib", label: formatCategoryLabel("stdlib") },
   { id: "stats-pack", label: formatCategoryLabel("stats-pack") },
+  { id: "conditionals-symbols", label: formatCategoryLabel("conditionals-symbols") },
   { id: "errors", label: "Errors" },
 ];
 
@@ -52,14 +53,14 @@ const COMPARE_SNIPPETS = [
     label: "Filter, mask & profit",
     jqt: `{
   "?": {
-    "&": [
-      { "category": { "=": "Electronics" } },
-      { "inStock": { "=": true } },
-      { "price": { "$gt": "@cost" } }
+    "&&": [
+      { "category": { "==": "Electronics" } },
+      { "inStock": { "==": true } },
+      { "price": { ">": "@cost" } }
     ]
   },
-  ">": {
-    "=": ["name", "brand", "price"],
+  "=": {
+    "...": ["name", "brand", "price"],
     "sku": { "$mask": { "value": "@sku", "keepStart": 2, "keepEnd": 2, "mask": "***" } },
     "profit": { "$subtract": ["@price", "@cost"] }
   }
@@ -79,7 +80,7 @@ const COMPARE_SNIPPETS = [
     label: "Missing vs. null",
     jqt: `{
   "?": { "x": { "$exists": false } },
-  ">": { "=": ["id"] }
+  "=": { "...": ["id"] }
 }`,
     otherLabel: "jq",
     other: `# In jq, .x == null matches both missing and null.
@@ -90,7 +91,7 @@ select(has("x") | not) | { id }`,
     id: "nested-root",
     label: "Nested $map + root @@",
     jqt: `{
-  ">": {
+  "=": {
     "rows": {
       "$map": {
         "input": "@orders",
@@ -682,14 +683,14 @@ if (restored) {
     {
       $version: "1.0",
       "?": {
-        "&": [
-          { category: { "=": "Electronics" } },
-          { inStock: { "=": true } },
-          { price: { $gt: "@cost" } },
+        "&&": [
+          { category: { "==": "Electronics" } },
+          { inStock: { "==": true } },
+          { price: { ">": "@cost" } },
         ],
       },
-      ">": {
-        "=": ["name", "brand", "price"],
+      "=": {
+        "...": ["name", "brand", "price"],
         sku: { $mask: { value: "@sku", keepStart: 2, keepEnd: 2, mask: "***" } },
         profit: { $subtract: ["@price", "@cost"] },
       },

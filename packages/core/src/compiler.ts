@@ -5,17 +5,17 @@ import { destinationKeyPath, parsePath } from "./path.js";
 import { compileRegex } from "./regex.js";
 import { BUILTIN_FUNCTION_NAMES, createExtensionRegistry } from "./stdlib.js";
 import type {
-  AdaptationAst,
   ComparisonEntryAst,
   ComparisonOp,
   ComparisonRhsAst,
   CompiledQuery,
+  ConditionalAst,
   ExprAst,
   ExtensionRegistry,
   JqtOptions,
   PackName,
-  ProjectionAst,
   QueryAst,
+  SpreadAst,
 } from "./types.js";
 import {
   assertSafeKey,
@@ -31,7 +31,7 @@ const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const RESERVED_IDENTIFIERS = new Set(["true", "false", "null"]);
 const BARE_INVALID_OPS = new Set(["in", "exists", "contains"]);
 const VALID_COMP_OPS = new Set<ComparisonOp>([
-  "=",
+  "==",
   "!=",
   "~",
   "$gt",
@@ -45,6 +45,20 @@ const VALID_COMP_OPS = new Set<ComparisonOp>([
   "$every",
   "$none",
 ]);
+/** Symbolic spellings of the ordering operators (ADR-0012 §5). */
+const SYMBOLIC_COMP_OPS: ReadonlyMap<string, ComparisonOp> = new Map([
+  [">", "$gt"],
+  [">=", "$gte"],
+  ["<", "$lt"],
+  ["<=", "$lte"],
+]);
+/** Symbols replaced before v1.0, with the spelling to suggest instead. */
+const RENAMED_LOGICAL_OPS: ReadonlyMap<string, string> = new Map([
+  ["&", "&&"],
+  ["|", "||"],
+]);
+const CONDITIONAL_KEYS = new Set(["?", "=", ":"]);
+const SPREAD_KEY = "...";
 const BY_FUNCTIONS = new Set([
   "$groupBy",
   "$keyBy",
@@ -120,12 +134,7 @@ function compileLiteralValue(value: unknown, errPath: string): JsonValue {
   return value;
 }
 
-function compileQuery(
-  raw: unknown,
-  requireAt: boolean,
-  scope: ReadonlySet<string>,
-  errPath: string,
-): QueryAst {
+function compileQuery(raw: unknown, scope: ReadonlySet<string>, errPath: string): QueryAst {
   if (!isPlainObject(raw)) {
     throw jqtError("SCHEMA_ERROR", "validate", errPath, "Query predicate must be a JSON object");
   }
@@ -134,22 +143,34 @@ function compileQuery(
     throw jqtError("SCHEMA_ERROR", "validate", errPath, "Query predicate must not be empty");
   }
 
-  const hasLogical = keys.some((k) => k === "&" || k === "|" || k === "!");
+  for (const key of keys) {
+    const renamed = RENAMED_LOGICAL_OPS.get(key);
+    if (renamed !== undefined) {
+      throw jqtError(
+        "INVALID_OPERATOR",
+        "validate",
+        `${errPath}.${key}`,
+        `Logical operator "${key}" is invalid; use "${renamed}"`,
+      );
+    }
+  }
+
+  const hasLogical = keys.some((k) => k === "&&" || k === "||" || k === "!");
   if (hasLogical) {
     if (keys.length !== 1) {
       throw jqtError(
         "SCHEMA_ERROR",
         "validate",
         errPath,
-        "Logical operator (&, |, !) cannot have sibling keys",
+        "Logical operator (&&, ||, !) cannot have sibling keys",
       );
     }
-    const op = keys[0] as "&" | "|" | "!";
+    const op = keys[0] as "&&" | "||" | "!";
     const operand = raw[op];
     if (op === "!") {
       return {
         kind: "not",
-        item: compileQuery(operand, requireAt, scope, `${errPath}.!`),
+        item: compileQuery(operand, scope, `${errPath}.!`),
         errPath,
       };
     }
@@ -162,10 +183,8 @@ function compileQuery(
       );
     }
     return {
-      kind: op === "&" ? "and" : "or",
-      items: operand.map((item, i) =>
-        compileQuery(item, requireAt, scope, `${errPath}.${op}[${i}]`),
-      ),
+      kind: op === "&&" ? "and" : "or",
+      items: operand.map((item, i) => compileQuery(item, scope, `${errPath}.${op}[${i}]`)),
       errPath,
     };
   }
@@ -173,8 +192,9 @@ function compileQuery(
   const clauses = keys.map((fieldKey) => {
     const fieldErrPath = `${errPath}.${fieldKey}`;
     assertSafeKey(fieldKey, "validate", fieldErrPath);
+    // ADR-0011 §3: a bare key reads the current item; an `@` key keeps its ADR-0001 meaning.
     const parsedPath = parsePath(fieldKey, {
-      requireAt,
+      requireAt: fieldKey.startsWith("@"),
       phase: "parse",
       errorPath: fieldErrPath,
     });
@@ -196,8 +216,17 @@ function compileQuery(
         "Comparison object must not be empty",
       );
     }
-    const comparisons: ComparisonEntryAst[] = compKeys.map((op) => {
-      const opErrPath = `${fieldErrPath}.${op}`;
+    const comparisons: ComparisonEntryAst[] = compKeys.map((written) => {
+      const opErrPath = `${fieldErrPath}.${written}`;
+      if (written === "=") {
+        throw jqtError(
+          "INVALID_OPERATOR",
+          "validate",
+          opErrPath,
+          'Comparison operator "=" is invalid; use "==" for equality',
+        );
+      }
+      const op = SYMBOLIC_COMP_OPS.get(written) ?? written;
       if (BARE_INVALID_OPS.has(op)) {
         throw jqtError(
           "INVALID_OPERATOR",
@@ -215,7 +244,7 @@ function compileQuery(
         );
       }
       const typedOp = op as ComparisonOp;
-      const rhsRaw = compRaw[op];
+      const rhsRaw = compRaw[written];
 
       if (typedOp === "$some" || typedOp === "$every" || typedOp === "$none") {
         if (!isPlainObject(rhsRaw)) {
@@ -229,15 +258,25 @@ function compileQuery(
         assertExactKeys(rhsRaw, ["as", "where"], [], opErrPath);
         const asName = validateIdentifier(rhsRaw.as, `${opErrPath}.as`);
         const innerScope = addBinding(scope, asName, `${opErrPath}.as`);
-        const where = compileQuery(rhsRaw.where, true, innerScope, `${opErrPath}.where`);
-        return { op: typedOp, errPath: opErrPath, rhs: { kind: "quantifier", as: asName, where } };
+        const where = compileQuery(rhsRaw.where, innerScope, `${opErrPath}.where`);
+        return {
+          op: typedOp,
+          written,
+          errPath: opErrPath,
+          rhs: { kind: "quantifier", as: asName, where },
+        };
       }
 
       if (typedOp === "$exists") {
         if (typeof rhsRaw !== "boolean") {
           throw jqtError("SCHEMA_ERROR", "validate", opErrPath, "$exists requires a boolean value");
         }
-        return { op: typedOp, errPath: opErrPath, rhs: { kind: "literal", value: rhsRaw } };
+        return {
+          op: typedOp,
+          written,
+          errPath: opErrPath,
+          rhs: { kind: "literal", value: rhsRaw },
+        };
       }
 
       // Check $literal wrapper or @ reference on RHS (ADR-0008 §2)
@@ -286,7 +325,7 @@ function compileQuery(
           rhsAst = { kind: "literal", value: litVal };
         }
       }
-      return { op: typedOp, errPath: opErrPath, rhs: rhsAst };
+      return { op: typedOp, written, errPath: opErrPath, rhs: rhsAst };
     });
 
     return { path: parsedPath, comparisons, errPath: fieldErrPath };
@@ -322,13 +361,13 @@ function checkDestinationCollisions(
   }
 }
 
-function compileProjection(raw: unknown, errPath: string): ProjectionAst {
+function compileSpread(raw: unknown, errPath: string): SpreadAst {
   if (raw === true) {
     return { kind: "all" };
   }
   if (Array.isArray(raw)) {
     if (raw.length === 0) {
-      throw jqtError("SCHEMA_ERROR", "validate", errPath, 'Projection array "=" must not be empty');
+      throw jqtError("SCHEMA_ERROR", "validate", errPath, 'Spread array "..." must not be empty');
     }
     const seen = new Set<string>();
     const paths = raw.map((item, i) => {
@@ -337,7 +376,7 @@ function compileProjection(raw: unknown, errPath: string): ProjectionAst {
           "SCHEMA_ERROR",
           "validate",
           `${errPath}[${i}]`,
-          "Projection entry must be a string path",
+          "Spread entry must be a string path",
         );
       }
       if (seen.has(item)) {
@@ -345,7 +384,7 @@ function compileProjection(raw: unknown, errPath: string): ProjectionAst {
           "COLLISION_ERROR",
           "validate",
           `${errPath}[${i}]`,
-          `Duplicate projection path "${item}"`,
+          `Duplicate spread path "${item}"`,
         );
       }
       seen.add(item);
@@ -356,7 +395,7 @@ function compileProjection(raw: unknown, errPath: string): ProjectionAst {
   if (isPlainObject(raw)) {
     const keys = Object.keys(raw);
     if (keys.length === 0) {
-      throw jqtError("SCHEMA_ERROR", "validate", errPath, 'Projection map "=" must not be empty');
+      throw jqtError("SCHEMA_ERROR", "validate", errPath, 'Spread map "..." must not be empty');
     }
     const mappings = keys.map((srcKey) => {
       const destRaw = raw[srcKey];
@@ -385,7 +424,7 @@ function compileProjection(raw: unknown, errPath: string): ProjectionAst {
     "SCHEMA_ERROR",
     "validate",
     errPath,
-    'Projection "=" must be true, a non-empty string array, or a non-empty path map',
+    'Spread "..." must be true, a non-empty string array, or a non-empty path map',
   );
 }
 
@@ -447,16 +486,60 @@ function compileExpr(
     }
 
     if (fnName === "$if") {
-      if (!isPlainObject(argRaw)) {
-        throw jqtError("SCHEMA_ERROR", "validate", fnPath, "$if requires { when, then, else? }");
+      throw jqtError(
+        "UNKNOWN_FUNCTION",
+        "validate",
+        fnPath,
+        'Unknown function "$if"; write a conditional as { "?": when, "=": then, ":": else }',
+      );
+    }
+
+    if (fnName === "$cases") {
+      if (!Array.isArray(argRaw)) {
+        throw jqtError(
+          "SCHEMA_ERROR",
+          "validate",
+          fnPath,
+          "$cases requires an array of { ?, = } branches",
+        );
       }
-      assertExactKeys(argRaw, ["when", "then"], ["else"], fnPath);
-      const when = compileQuery(argRaw.when, true, scope, `${fnPath}.when`);
-      const thenExpr = compileExpr(argRaw.then, scope, extensions, packs, `${fnPath}.then`);
-      const elseExpr = hasOwn(argRaw, "else")
-        ? compileExpr(argRaw.else, scope, extensions, packs, `${fnPath}.else`)
-        : undefined;
-      return { kind: "if", when, thenExpr, elseExpr, errPath: fnPath };
+      if (argRaw.length === 0) {
+        throw jqtError("ARITY_ERROR", "validate", fnPath, "$cases requires at least one branch");
+      }
+      const branches = argRaw.map((branch, i) => {
+        const branchPath = `${fnPath}[${i}]`;
+        if (!isPlainObject(branch)) {
+          throw jqtError("SCHEMA_ERROR", "validate", branchPath, "$cases branch must be an object");
+        }
+        for (const key of Object.keys(branch)) {
+          if (key !== "?" && key !== "=" && key !== ":") {
+            throw jqtError(
+              "SCHEMA_ERROR",
+              "validate",
+              `${branchPath}.${key}`,
+              `$cases branch cannot have key "${key}"; only "?" and "=" are allowed`,
+            );
+          }
+        }
+        if (hasOwn(branch, ":")) {
+          throw jqtError(
+            "SCHEMA_ERROR",
+            "validate",
+            `${branchPath}.:`,
+            '$cases branches cannot have ":"; add a final branch without "?" as the default',
+          );
+        }
+        if (!hasOwn(branch, "?") && i !== argRaw.length - 1) {
+          throw jqtError(
+            "SCHEMA_ERROR",
+            "validate",
+            branchPath,
+            'A $cases branch without "?" is the default and must be the last branch',
+          );
+        }
+        return compileConditional(branch, scope, extensions, packs, branchPath);
+      });
+      return { kind: "cases", branches, errPath: fnPath };
     }
 
     if (fnName === "$map") {
@@ -479,7 +562,7 @@ function compileExpr(
       const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
       const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
       const innerScope = addBinding(scope, asName, `${fnPath}.as`);
-      const where = compileQuery(argRaw.where, true, innerScope, `${fnPath}.where`);
+      const where = compileQuery(argRaw.where, innerScope, `${fnPath}.where`);
       return { kind: "filter", input, as: asName, where, errPath: fnPath };
     }
 
@@ -549,7 +632,7 @@ function compileExpr(
       const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
       const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
       const innerScope = addBinding(scope, asName, `${fnPath}.as`);
-      const where = compileQuery(argRaw.where, true, innerScope, `${fnPath}.where`);
+      const where = compileQuery(argRaw.where, innerScope, `${fnPath}.where`);
       return { kind: "find", input, as: asName, where, errPath: fnPath };
     }
 
@@ -568,52 +651,70 @@ function compileExpr(
     };
   }
 
-  // Constructed object expression
-  const entries = keys.map((k) => {
+  // ADR-0012 §4: any of "?", "=", ":" makes a conditional expression.
+  if (keys.some((k) => CONDITIONAL_KEYS.has(k))) {
+    for (const key of keys) {
+      if (!CONDITIONAL_KEYS.has(key)) {
+        throw jqtError(
+          "SCHEMA_ERROR",
+          "validate",
+          `${errPath}.${key}`,
+          `Conditional expression cannot have key "${key}" alongside "?", "=", ":"`,
+        );
+      }
+    }
+    return { kind: "cond", ...compileConditional(raw, scope, extensions, packs, errPath) };
+  }
+
+  // Object literal, with an optional "..." spread from the current item (ADR-0012 §3).
+  let spread: SpreadAst = { kind: "none" };
+  const entries: { key: string; value: ExprAst }[] = [];
+  for (const k of keys) {
+    if (k === SPREAD_KEY) {
+      spread = compileSpread(raw[k], `${errPath}["..."]`);
+      continue;
+    }
     assertSafeKey(k, "validate", `${errPath}.${k}`);
-    return {
+    entries.push({
       key: k,
       value: compileExpr(raw[k], scope, extensions, packs, `${errPath}.${k}`),
-    };
-  });
-  return { kind: "object", entries, errPath };
+    });
+  }
+  return { kind: "object", spread, entries, errPath };
 }
 
-function compileAdaptation(
-  raw: unknown,
+/**
+ * Compiles the `?` / `=` / `:` parts of a conditional (ADR-0011 §1). The caller has already
+ * rejected keys other than these three.
+ */
+function compileConditional(
+  raw: JsonObject,
+  scope: ReadonlySet<string>,
   extensions: ExtensionRegistry,
   packs: ReadonlySet<PackName>,
   errPath: string,
-): AdaptationAst {
-  if (!isPlainObject(raw)) {
-    throw jqtError("SCHEMA_ERROR", "validate", errPath, 'Adaptation ">" must be a JSON object');
+): ConditionalAst {
+  const hasQuery = hasOwn(raw, "?");
+  const hasThen = hasOwn(raw, "=");
+  if (hasOwn(raw, ":") && !hasQuery) {
+    throw jqtError(
+      "SCHEMA_ERROR",
+      "validate",
+      `${errPath}.:`,
+      '":" (else) requires "?"; without a condition it can never be reached',
+    );
   }
-  const keys = Object.keys(raw);
-  let projection: ProjectionAst = { kind: "none" };
-  const entries: { key: string; value: ExprAst }[] = [];
-  const emptyScope = new Set<string>();
-
-  for (const key of keys) {
-    if (key === "=") {
-      projection = compileProjection(raw["="], `${errPath}.=`);
-      continue;
-    }
-    if (key.startsWith("$")) {
-      throw jqtError(
-        "SCHEMA_ERROR",
-        "validate",
-        `${errPath}.${key}`,
-        `Invalid output key "${key}"`,
-      );
-    }
-    assertSafeKey(key, "validate", `${errPath}.${key}`);
-    entries.push({
-      key,
-      value: compileExpr(raw[key], emptyScope, extensions, packs, `${errPath}.${key}`),
-    });
+  if (!hasQuery && !hasThen) {
+    throw jqtError("SCHEMA_ERROR", "validate", errPath, 'Conditional requires "?" or "="');
   }
-
-  return { projection, entries, errPath };
+  return {
+    query: hasQuery ? compileQuery(raw["?"], scope, `${errPath}.?`) : undefined,
+    thenExpr: hasThen ? compileExpr(raw["="], scope, extensions, packs, `${errPath}.=`) : undefined,
+    elseExpr: hasOwn(raw, ":")
+      ? compileExpr(raw[":"], scope, extensions, packs, `${errPath}.:`)
+      : undefined,
+    errPath,
+  };
 }
 
 export function compile(query: unknown, options: JqtOptions = {}): CompiledQuery {
@@ -622,7 +723,15 @@ export function compile(query: unknown, options: JqtOptions = {}): CompiledQuery
   }
   const keys = Object.keys(query);
   for (const key of keys) {
-    if (key !== "?" && key !== ">" && key !== "$version") {
+    if (key === ">") {
+      throw jqtError(
+        "SCHEMA_ERROR",
+        "validate",
+        "$.>",
+        'Unknown top-level key ">"; the transform key is "="',
+      );
+    }
+    if (!CONDITIONAL_KEYS.has(key) && key !== "$version") {
       throw jqtError("SCHEMA_ERROR", "validate", `$.${key}`, `Unknown top-level key "${key}"`);
     }
   }
@@ -634,8 +743,8 @@ export function compile(query: unknown, options: JqtOptions = {}): CompiledQuery
       `Unsupported JQT version "${String(query.$version)}"; expected "1.0"`,
     );
   }
-  if (!hasOwn(query, "?") && !hasOwn(query, ">")) {
-    throw jqtError("SCHEMA_ERROR", "validate", "$", 'JQT document must contain "?" or ">"');
+  if (!hasOwn(query, "?") && !hasOwn(query, "=")) {
+    throw jqtError("SCHEMA_ERROR", "validate", "$", 'JQT document must contain "?" or "="');
   }
 
   const mode = options.mode ?? "strict";
@@ -646,21 +755,18 @@ export function compile(query: unknown, options: JqtOptions = {}): CompiledQuery
   const packs = new Set<PackName>(options.packs ?? []);
   const extensions = options.extensions ?? createExtensionRegistry();
   const emptyScope = new Set<string>();
-
-  const compiledQuery = hasOwn(query, "?")
-    ? compileQuery(query["?"], false, emptyScope, "$.?")
-    : undefined;
-  const compiledAdaptation = hasOwn(query, ">")
-    ? compileAdaptation(query[">"], extensions, packs, "$.>")
-    : undefined;
+  const { $version: _version, ...documentParts } = query;
+  // The top-level document has the conditional grammar (ADR-0011 §2).
+  const parts = compileConditional(documentParts, emptyScope, extensions, packs, "$");
 
   const draft: CompiledQuery = {
     version: "1.0",
     mode,
     budgets,
     packs,
-    query: compiledQuery,
-    adaptation: compiledAdaptation,
+    query: parts.query,
+    transform: parts.thenExpr,
+    fallback: parts.elseExpr,
     extensions,
     diagnostics: [],
     validateInput: false,

@@ -13,14 +13,14 @@
       "galleryFeatured": true,
       "query": {
         "?": {
-          "&": [
+          "&&": [
             {
               "dept": {
-                "=": "DEV"
+                "==": "DEV"
               }
             },
             {
-              "|": [
+              "||": [
                 {
                   "salary": {
                     "$gt": 100000
@@ -44,14 +44,14 @@
             {
               "!": {
                 "status": {
-                  "=": "INACTIVE"
+                  "==": "INACTIVE"
                 }
               }
             }
           ]
         },
-        ">": {
-          "=": [
+        "=": {
+          "...": [
             "name",
             "role"
           ]
@@ -84,11 +84,11 @@
       "query": {
         "?": {
           "dept": {
-            "=": "DEV"
+            "==": "DEV"
           }
         },
-        ">": {
-          "=": [
+        "=": {
+          "...": [
             "name"
           ]
         }
@@ -116,8 +116,8 @@
             "$gte": "2002-01-01"
           }
         },
-        ">": {
-          "=": [
+        "=": {
+          "...": [
             "name"
           ]
         }
@@ -246,25 +246,23 @@
     },
     {
       "id": "query-embedded-if-and-filter",
-      "title": "Reuse a filter inside $if and $filter",
-      "description": "Reuses ? predicate AST inside $if and $filter with named-object arguments",
+      "title": "Reuse a filter inside a conditional and $filter",
+      "description": "Reuses the predicate grammar inside a conditional expression and $filter with named-object arguments",
       "category": "query-operators",
-      "specRef": "ADR-0003 §2",
+      "specRef": "ADR-0003 §2; ADR-0011 §1",
       "mode": "strict",
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
+        "=": {
           "tier": {
-            "$if": {
-              "when": {
-                "@age": {
-                  "$gte": 18
-                }
-              },
-              "then": "Adult",
-              "else": "Minor"
-            }
+            "?": {
+              "@age": {
+                "$gte": 18
+              }
+            },
+            "=": "Adult",
+            ":": "Minor"
           },
           "paid": {
             "$filter": {
@@ -344,7 +342,7 @@
       "execution": "document",
       "query": {
         "?": {
-          "&": []
+          "&&": []
         }
       },
       "input": {},
@@ -370,8 +368,8 @@
             "$gt": "@cost"
           }
         },
-        ">": {
-          "=": [
+        "=": {
+          "...": [
             "id"
           ]
         }
@@ -408,13 +406,13 @@
       "query": {
         "?": {
           "handle": {
-            "=": {
+            "==": {
               "$literal": "@ada"
             }
           }
         },
-        ">": {
-          "=": [
+        "=": {
+          "...": [
             "handle"
           ]
         }
@@ -441,7 +439,7 @@
       "galleryFeatured": true,
       "query": {
         "?": {
-          "&": [
+          "&&": [
             {
               "items": {
                 "$some": {
@@ -460,7 +458,7 @@
                   "as": "it",
                   "where": {
                     "@it.inStock": {
-                      "=": true
+                      "==": true
                     }
                   }
                 }
@@ -472,7 +470,7 @@
                   "as": "f",
                   "where": {
                     "@f": {
-                      "=": "fraud"
+                      "==": "fraud"
                     }
                   }
                 }
@@ -480,8 +478,8 @@
             }
           ]
         },
-        ">": {
-          "=": [
+        "=": {
+          "...": [
             "id"
           ]
         }
@@ -539,7 +537,7 @@
       "execution": "document",
       "query": {
         "$version": "2.0",
-        ">": {}
+        "=": {}
       },
       "input": {},
       "expected": {

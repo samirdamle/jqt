@@ -6,11 +6,13 @@ This directory holds the **runtime-independent JSON conformance suite** for JQT 
 
 - `case.schema.json` — JSON Schema (Draft 2020-12) defining each test suite file and case.
 - `cases/01-references-paths.json` — References, `$literal`, lexical `as` scoping, `@@`, quoted bracket keys, wildcards, forbidden keys.
-- `cases/02-projection.json` — `=` copy list, rename map, `"=": true` deep copy, override precedence, static collision errors.
-- `cases/03-query-operators.json` — `&`, `|`, `!`, implicit AND, `=`, `!=`, `~`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$exists`, `$contains`, embedded predicates.
+- `cases/02-projection.json` — `...` spread copy list, rename map, `"...": true` deep copy, override precedence, static collision errors.
+- `cases/03-query-operators.json` — `&&`, `||`, `!`, implicit AND, `==`, `!=`, `~`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$exists`, `$contains`, embedded predicates.
 - `cases/04-missing-types-errors.json` — `MISSING` vs. `null` vs. `false`, strict type rules, lexical compare, `strict` vs. `lenient`, canonical error codes.
 - `cases/05-stdlib.json` — `Core` and `Standard` functions including documented Lodash deviations (`$compact`, `$set`, `$merge`, `$mean`, `$mask`, `$date`, `$reduce`).
 - `cases/06-extensions-budgets.json` — Namespaced extensions (`$ext.<ns>.<fn>`), `EXTENSION_ERROR`, and `BUDGET_EXCEEDED`.
+- `cases/07-pack-stats.json` — The opt-in `$stats` pack ([ADR-0009](../docs/adr/0009-stats-pack.md)); cases set `"packs": ["stats"]`.
+- `cases/08-conditionals-symbols.json` — Conditional expressions `{ "?", "=", ":" }`, top-level `:`, non-object transforms, the one predicate path rule, `...` spread in any object, `$cases`, symbolic and named ordering operators side by side, `==`, `&&` / `||`, and errors for the removed `>` root, `=` comparison, `&` / `|` and `$if` ([ADR-0011](../docs/adr/0011-conditional-expressions-and-cases.md), [ADR-0012](../docs/adr/0012-transform-equality-and-spread-symbols.md), [ADR-0013](../docs/adr/0013-logical-and-or-symbols.md)).
 
 ## Runner Contract
 
@@ -20,12 +22,12 @@ For each case in `cases/*.json`:
 3. Execute `query` against `input` under `execution` mode (`"document"` or `"batch"`).
 4. Compare the result against `expected`:
    - `{"kind": "match", "output": <json>}` — assert deep structural equality (object key order ignored; `-0 === +0`).
-   - `{"kind": "noMatch"}` — valid only for `"document"` execution when `?` returns `false`.
+   - `{"kind": "noMatch"}` — valid only for `"document"` execution, when `?` returns `false` and there is no `:`, or when the top-level result is `MISSING`.
    - `{"kind": "error", "code": "...", "phase": "...", "path"?: "..."}` — assert exact `code` and `phase` (and `path` if specified).
 
 ## Quality Rules
 
 - **Deterministic:** Zero wall-clock time, randomness, or object key-order assumptions.
-- **Purposeful:** Every ADR (`0001`–`0005`) has positive, boundary, and negative/error cases.
+- **Purposeful:** Every language ADR (`0001`–`0005`, `0009`, `0011`–`0013`) has positive, boundary, and negative/error cases.
 - **Coverage target:** Implementations `MUST` target at least **80% test coverage**, combining this E2E conformance suite with focused unit and regression tests. Avoid tautological or flaky tests.
 - **Zero-drift reuse:** The GitHub Pages playground ([`docs/adr/0006-demo-site-architecture.md`](../docs/adr/0006-demo-site-architecture.md)) loads example cards directly from `cases/*.json`.

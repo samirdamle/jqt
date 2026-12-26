@@ -13,8 +13,8 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
-          "=": [
+        "=": {
+          "...": [
             "profile.id",
             "profile.nickname",
             "profile.absent"
@@ -48,8 +48,8 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
-          "=": {
+        "=": {
+          "...": {
             "first_name": "firstName",
             "profile.id": "user.id"
           }
@@ -81,8 +81,8 @@
       "execution": "document",
       "galleryFeatured": true,
       "query": {
-        ">": {
-          "=": true,
+        "=": {
+          "...": true,
           "email": {
             "$mask": {
               "value": "@email",
@@ -121,8 +121,8 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
-          "=": true,
+        "=": {
+          "...": true,
           "profile": {
             "role": "admin"
           }
@@ -154,8 +154,8 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
-          "=": {
+        "=": {
+          "...": {
             "a": "id",
             "b": "id"
           }
@@ -180,8 +180,8 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {
-          "=": {
+        "=": {
+          "...": {
             "raw": "user",
             "id": "user.id"
           }
@@ -206,7 +206,7 @@
       "mode": "strict",
       "execution": "document",
       "query": {
-        ">": {}
+        "=": {}
       },
       "input": {
         "a": 1

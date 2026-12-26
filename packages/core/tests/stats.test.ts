@@ -19,7 +19,7 @@ describe("$stats.* domain pack edge cases", () => {
   it("handles Welford numerical stability on large-offset data", () => {
     const compiled = compile(
       {
-        ">": {
+        "=": {
           var: { "$stats.variance": { input: [1e9 + 1, 1e9 + 2, 1e9 + 3] } },
           sd: { "$stats.stdDev": { input: [1e9 + 1, 1e9 + 2, 1e9 + 3] } },
         },
@@ -35,7 +35,7 @@ describe("$stats.* domain pack edge cases", () => {
     }
     // Regression caught by fast-check: subnormal underflow in sqrt(m2X * m2Y)
     const tiny = compile(
-      { ">": { r: { "$stats.correlation": { x: [1.77e-81, 0], y: [1.77e-81, 0] } } } },
+      { "=": { r: { "$stats.correlation": { x: [1.77e-81, 0], y: [1.77e-81, 0] } } } },
       { packs: ["stats"] },
     );
     const tinyRes = evaluate(tiny, {});
@@ -48,7 +48,7 @@ describe("$stats.* domain pack edge cases", () => {
   it("handles single-element describe, population covariance, empty modes, and lenient mode", () => {
     const c1 = compile(
       {
-        ">": {
+        "=": {
           d1: { "$stats.describe": [42] },
           covPop: { "$stats.covariance": { x: [1, 2], y: [3, 5], sample: false } },
           emptyMode: { "$stats.mode": [] },
@@ -79,21 +79,21 @@ describe("$stats.* domain pack edge cases", () => {
 
     // Strict errors
     const strictErrors: Array<[unknown, string]> = [
-      [{ ">": { x: { "$stats.quantile": { input: [1, 2], q: 1.5 } } } }, "TYPE_ERROR"],
-      [{ ">": { x: { "$stats.correlation": { x: [1, 2], y: [1] } } } }, "TYPE_ERROR"],
-      [{ ">": { x: { "$stats.mode": [1, "a"] } } }, "TYPE_ERROR"],
-      [{ ">": { x: { "$stats.mode": [true] } } }, "TYPE_ERROR"],
-      [{ ">": { x: { "$stats.mode": "bad" } } }, "TYPE_ERROR"],
-      [{ ">": { x: { "$stats.median": "bad" } } }, "TYPE_ERROR"],
-      [{ ">": { x: { "$stats.median": ["bad"] } } }, "TYPE_ERROR"],
-      [{ ">": { x: { "$stats.variance": { input: [1, 2], sample: "yes" } } } }, "TYPE_ERROR"],
-      [{ ">": { x: { "$stats.variance": {} } } }, "ARITY_ERROR"],
-      [{ ">": { x: { "$stats.percentile": { input: [1] } } } }, "ARITY_ERROR"],
-      [{ ">": { x: { "$stats.quantile": { input: [1] } } } }, "ARITY_ERROR"],
-      [{ ">": { x: { "$stats.covariance": { x: [1] } } } }, "ARITY_ERROR"],
-      [{ ">": { x: { "$stats.correlation": { x: [1] } } } }, "ARITY_ERROR"],
-      [{ ">": { x: { "$stats.zScore": {} } } }, "ARITY_ERROR"],
-      [{ ">": { x: { "$stats.variance": "not-obj" } } }, "ARITY_ERROR"],
+      [{ "=": { x: { "$stats.quantile": { input: [1, 2], q: 1.5 } } } }, "TYPE_ERROR"],
+      [{ "=": { x: { "$stats.correlation": { x: [1, 2], y: [1] } } } }, "TYPE_ERROR"],
+      [{ "=": { x: { "$stats.mode": [1, "a"] } } }, "TYPE_ERROR"],
+      [{ "=": { x: { "$stats.mode": [true] } } }, "TYPE_ERROR"],
+      [{ "=": { x: { "$stats.mode": "bad" } } }, "TYPE_ERROR"],
+      [{ "=": { x: { "$stats.median": "bad" } } }, "TYPE_ERROR"],
+      [{ "=": { x: { "$stats.median": ["bad"] } } }, "TYPE_ERROR"],
+      [{ "=": { x: { "$stats.variance": { input: [1, 2], sample: "yes" } } } }, "TYPE_ERROR"],
+      [{ "=": { x: { "$stats.variance": {} } } }, "ARITY_ERROR"],
+      [{ "=": { x: { "$stats.percentile": { input: [1] } } } }, "ARITY_ERROR"],
+      [{ "=": { x: { "$stats.quantile": { input: [1] } } } }, "ARITY_ERROR"],
+      [{ "=": { x: { "$stats.covariance": { x: [1] } } } }, "ARITY_ERROR"],
+      [{ "=": { x: { "$stats.correlation": { x: [1] } } } }, "ARITY_ERROR"],
+      [{ "=": { x: { "$stats.zScore": {} } } }, "ARITY_ERROR"],
+      [{ "=": { x: { "$stats.variance": "not-obj" } } }, "ARITY_ERROR"],
     ];
     for (const [q, code] of strictErrors) {
       expectErr(() => evaluate(compile(q, { packs: ["stats"] }), {}), code);
@@ -102,7 +102,7 @@ describe("$stats.* domain pack edge cases", () => {
     // Lenient fallbacks return MISSING instead of throwing
     const len = compile(
       {
-        ">": {
+        "=": {
           ok: 1,
           a: { "$stats.median": "bad" },
           b: { "$stats.mode": [1, "x"] },

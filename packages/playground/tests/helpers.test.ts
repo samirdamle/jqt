@@ -14,6 +14,7 @@ import {
   MAX_SHARE_HASH_LENGTH,
   SHORT_LABELS,
   suggestQuickFixes,
+  upgradeLegacyQuery,
 } from "../src/helpers.js";
 
 describe("playground helpers", () => {
@@ -52,7 +53,7 @@ describe("playground helpers", () => {
     });
     expect(inFix[0]?.updatedQuery).toBe('{"?":{"role":{"$in":["a"]}}}');
 
-    const litFix = suggestQuickFixes('{"?":{"handle":{"=":"@john"}}}', {
+    const litFix = suggestQuickFixes('{"?":{"handle":{"==":"@john"}}}', {
       code: "INVALID_PATH",
       phase: "parse",
       path: "$.?.handle",
@@ -64,11 +65,80 @@ describe("playground helpers", () => {
       code: "SCHEMA_ERROR",
       phase: "validate",
       path: "$",
-      message: 'JQT document must contain "?" or ">"',
+      message: 'JQT document must contain "?" or "="',
     });
-    expect(emptyFix[0]?.updatedQuery).toContain('"=": true');
+    expect(emptyFix[0]?.updatedQuery).toContain('"...": true');
 
-    const verFix = suggestQuickFixes('{"$version":"2.0",">":{}}', {
+    const legacy = JSON.stringify({
+      "?": { "&": [{ dept: { "=": "DEV" } }, { "|": [{ a: { "=": 1 } }] }] },
+      ">": {
+        "=": ["name"],
+        tier: {
+          $if: {
+            when: { "@age": { $gte: 18 } },
+            // biome-ignore lint/suspicious/noThenProperty: legacy $if syntax used "then"
+            then: "Adult",
+            else: "Minor",
+          },
+        },
+        paid: {
+          $filter: { input: "@orders", as: "o", where: { "@o.status": { "=": "PAID" } } },
+        },
+        any: { $literal: { "=": 1 } },
+      },
+    });
+    const upgradeFix = suggestQuickFixes(legacy, {
+      code: "SCHEMA_ERROR",
+      phase: "validate",
+      path: "$.>",
+      message: 'Unknown top-level key ">"; the transform key is "="',
+    });
+    expect(JSON.parse(upgradeFix[0]?.updatedQuery ?? "null")).toEqual({
+      "?": { "&&": [{ dept: { "==": "DEV" } }, { "||": [{ a: { "==": 1 } }] }] },
+      "=": {
+        "...": ["name"],
+        tier: { "?": { "@age": { $gte: 18 } }, "=": "Adult", ":": "Minor" },
+        paid: {
+          $filter: { input: "@orders", as: "o", where: { "@o.status": { "==": "PAID" } } },
+        },
+        any: { $literal: { "=": 1 } },
+      },
+    });
+    for (const message of [
+      'Comparison operator "=" is invalid; use "==" for equality',
+      'Logical operator "&" is invalid; use "&&"',
+    ]) {
+      const fix = suggestQuickFixes('{"?":{"a":{"=":1}}}', {
+        code: "INVALID_OPERATOR",
+        phase: "validate",
+        path: "$.?.a.=",
+        message,
+      });
+      expect(fix[0]?.updatedQuery).toContain('"==": 1');
+    }
+    expect(
+      suggestQuickFixes("not json", {
+        code: "UNKNOWN_FUNCTION",
+        phase: "validate",
+        path: "$.=.x.$if",
+        message: 'Unknown function "$if"',
+      }),
+    ).toEqual([]);
+    expect(upgradeLegacyQuery([1])).toEqual([1]);
+    expect(upgradeLegacyQuery({ ">": "@a", ":": { x: 1 }, $version: "1.0" })).toEqual({
+      "=": "@a",
+      ":": { x: 1 },
+      $version: "1.0",
+    });
+    expect(
+      upgradeLegacyQuery({
+        "?": { "!": { tags: { $some: { as: "t", where: { "@t": { "=": "x" } } } } }, b: 1 },
+      }),
+    ).toEqual({
+      "?": { "!": { tags: { $some: { as: "t", where: { "@t": { "==": "x" } } } } }, b: 1 },
+    });
+
+    const verFix = suggestQuickFixes('{"$version":"2.0","=":{}}', {
       code: "SCHEMA_ERROR",
       phase: "validate",
       path: "$.$version",
@@ -80,7 +150,7 @@ describe("playground helpers", () => {
   it("round-trips shareable URL hashes and rejects corrupt or oversized hashes", () => {
     const state = {
       input: '{"a":1}',
-      query: '{">":{"=":["a"]}}',
+      query: '{"=":{"...":["a"]}}',
       mode: "strict" as const,
       execution: "document" as const,
     };
@@ -106,7 +176,7 @@ describe("playground helpers", () => {
         mode: "strict",
         execution: "document",
         galleryFeatured: true,
-        query: { ">": { "=": ["a"] } },
+        query: { "=": { "...": ["a"] } },
         input: { a: 1 },
         expected: { kind: "match", output: { a: 1 } },
       },
@@ -140,11 +210,11 @@ describe("playground helpers", () => {
     expect(formatShortLabel({ id: "ref-literal-at-string-and-object" })).toBe("Escape @");
     expect(formatShortLabel({ id: "custom-id", title: "Fallback title" })).toBe("Fallback title");
     expect(formatShortLabel({ id: "custom-id" })).toBe("custom-id");
-    expect(Object.keys(SHORT_LABELS)).toHaveLength(66);
+    expect(Object.keys(SHORT_LABELS)).toHaveLength(75);
 
     const exported = JSON.parse(
       buildConformanceCase(
-        { input: '{"a":1}', query: '{">":{"=":["a"]}}', mode: "strict", execution: "document" },
+        { input: '{"a":1}', query: '{"=":{"...":["a"]}}', mode: "strict", execution: "document" },
         { kind: "match", output: { a: 1 } },
       ),
     ) as Record<string, unknown>;

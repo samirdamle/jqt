@@ -90,8 +90,8 @@ const scenarios = [
         name: "@jqt/core (compiled)",
         prepare: () =>
           compile({
-            "?": { dept: { "=": "DEV" }, salary: { $gt: 100000 } },
-            ">": { "=": { first_name: "firstName", last_name: "lastName" } },
+            "?": { dept: { "==": "DEV" }, salary: { $gt: 100000 } },
+            "=": { "...": { first_name: "firstName", last_name: "lastName" } },
           }),
         run: (compiled) => evaluateMany(compiled, users),
       },
@@ -152,8 +152,8 @@ const scenarios = [
         name: "@jqt/core (compiled)",
         prepare: () =>
           compile({
-            "?": { dept: { "=": "DEV" }, salary: { $gt: "@cost" } },
-            ">": { "=": ["id"], surplus: { $subtract: ["@salary", "@cost"] } },
+            "?": { dept: { "==": "DEV" }, salary: { $gt: "@cost" } },
+            "=": { "...": ["id"], surplus: { $subtract: ["@salary", "@cost"] } },
           }),
         run: (compiled) => evaluateMany(compiled, users),
       },
@@ -210,9 +210,9 @@ const scenarios = [
         name: "@jqt/core (compiled)",
         prepare: () =>
           compile({
-            "?": { tier: { "=": "pro" } },
-            ">": {
-              "=": ["id"],
+            "?": { tier: { "==": "pro" } },
+            "=": {
+              "...": ["id"],
               expensive: {
                 $map: {
                   input: {
