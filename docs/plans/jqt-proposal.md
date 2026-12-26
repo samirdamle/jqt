@@ -839,8 +839,9 @@ All 14 initial design questions (plus §10.2 type coercion) were settled on 2026
 | 17 | Conditionals | A document is also an expression: `{"?": Q, "=": A, ":": B}` replaces `$if`; a bare `{"?": Q}` returns the current item; a top-level `:` returns the else value for non-matching records | [ADR-0011](../adr/0011-conditional-expressions-and-cases.md) |
 | 18 | Multiple branches | `$cases`: first matching branch wins; a final branch without `?` is the default | [ADR-0011](../adr/0011-conditional-expressions-and-cases.md) |
 | 19 | Predicate paths | In every predicate, a bare path reads the current item; `@` paths keep their ADR-0001 meaning | [ADR-0011](../adr/0011-conditional-expressions-and-cases.md) |
+| 20 | Logical operators | `&&` is AND (was `&`), `\|\|` is OR (was `\|`); single-character forms are rejected; `!` unchanged | [ADR-0013](../adr/0013-logical-and-or-symbols.md) |
 
-Rows 1–14 record the original decisions in the symbols of their time. Under ADR-0012, read `>` as `=`, projection `=` as `...`, and equality `=` as `==`.
+Rows 1–14 record the original decisions in the symbols of their time. Under ADR-0012 and ADR-0013, read `>` as `=`, projection `=` as `...`, equality `=` as `==`, `&` as `&&`, and `|` as `||`.
 | Typed contracts | JQT Shapes (`$in`/`$out`) | Optional minimal JSON shapes lowering to Draft 2020-12 JSON Schema; inference + `compile()` options first; warn on unknown `$in` paths, `CONTRACT_ERROR` on `$out` mismatches, warnings in `diagnostics[]` | [ADR-0010](../adr/0010-typed-contracts-and-shapes.md) |
 
 ---

@@ -1,6 +1,6 @@
 # ADR-0012: `=` for Transform, `==` for Equality, `...` for Spread
 
-- **Status:** Accepted (2026-12-26, via PR #42)
+- **Status:** Accepted (2026-12-26, via PR #42); §6 superseded in part by [ADR-0013](0013-logical-and-or-symbols.md), which renames `&` and `|` to `&&` and `||`
 - **Date:** 2026-12-26
 - **Supersedes (in part):** [ADR-0002](0002-projection-renaming-and-collisions.md) (the `>` adaptation root and the `=` projection symbol; semantics unchanged), [ADR-0003](0003-query-operators-and-predicates.md) §1 (the `=` equality symbol)
 - **Related ADRs:** [ADR-0001](0001-references-scoping-and-path-grammar.md), [ADR-0004](0004-missing-values-type-coercion-and-errors.md), [ADR-0010](0010-typed-contracts-and-shapes.md), [ADR-0011](0011-conditional-expressions-and-cases.md)
