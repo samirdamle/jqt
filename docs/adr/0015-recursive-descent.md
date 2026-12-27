@@ -10,7 +10,7 @@ JQT paths follow a subset of RFC 9535 (JSONPath): names, quoted keys, indexes an
 
 ADR-0014 deferred `..` because three things need a decision first:
 
-1. **Result order.** RFC 9535 leaves the order of object members unspecified. JQT promises the same output in every implementation, and the conformance suite makes no assumptions about key order.
+1. **Result order.** RFC 9535 leaves the order of object members unspecified, and JSON parsers in different languages do not all keep file order. The conformance suite makes no assumptions about key order.
 2. **Cost.** `..` walks the whole subtree, so the step budget must count that walk.
 3. **Accidental matches.** `..price` also finds fields that share the name in unrelated parts of the document.
 
@@ -62,15 +62,19 @@ DescendantSegment ::= ".." UnquotedName | ".." BracketKey
 4. **The result is always an array**, like `[*]`: `[]` when nothing matches, never `MISSING`. A missing or scalar starting value also gives `[]`. `..` never raises `TYPE_ERROR`.
 5. **Segments after `..name` apply to each match and flatten**, as after `[*]` (spec `01` §4 rule 4): `@..book.title` drops books without a `title`.
 
-### 3. Deterministic order
+### 3. Order: input order, as in jq
 
-Matches are returned in a fixed **pre-order, depth-first** walk:
+Matches are returned in a **pre-order, depth-first** walk:
 
 1. Visit a value, then its children.
 2. Array elements are visited in index order.
-3. **Object members are visited in ascending key order by Unicode code point**, not in the order the input happened to list them.
+3. **Object members are visited in input order**: the order in which the host's JSON parser presents them, as jq does.
 
-Sorting keys is what makes the order identical in every implementation. JSON parsers do not agree on member order: JavaScript, for example, moves integer-like keys such as `"10"` and `"2"` to the front of an object. With the example input above, `@..price` returns `[5, 20, 10, 8]`: `fees` sorts before `store`, and `bike` before `books`.
+With the example input above, `@..price` returns `[10, 8, 20, 5]`: the books, then the bike, then the shipping fee, as they appear in the file.
+
+**Portability caveat:** input order is fixed for a given implementation and input, but JSON parsers do not all present members in file order. JavaScript, for example, moves integer-like keys such as `"10"` and `"2"` to the front of an object, ascending. Results from `..` can therefore differ between implementations for objects with integer-like keys. The spec states this caveat, and conformance cases for `..` avoid integer-like keys so that they hold in every implementation.
+
+An option to visit keys in sorted (code point) order, which would be identical everywhere, is deferred to a later decision.
 
 ### 4. Cost
 
@@ -87,14 +91,17 @@ Sorting keys is what makes the order identical in every implementation. JSON par
 
 The spec and README recommend starting the search from the narrowest known path (`@store..price`, not `@..price`) and using `..` when the depth genuinely varies, such as nested categories or trees. When the structure is known, a plain path is faster and cannot match by accident.
 
+## Questions Resolved in Review
+
+1. **Order (§3):** input order is the default, as in jq. A sorted-order option is deferred.
+
 ## Open Questions for the Reviewer
 
-1. **Order (§3):** sorted keys are deterministic everywhere but differ from what jq and most JSONPath tools return, which is input order. Is sorted order acceptable, or should JQT use input order and accept that implementations may disagree on objects with integer-like keys?
-2. **Scope (§1 rule 2):** is leaving out `..[*]` and `..[n]` right for now?
+1. **Scope (§1 rule 2):** is leaving out `..[*]` and `..[n]` right for now?
 
 ## Alternatives Considered
 
-- **Input order (as jq does):** Familiar, but not portable: the same document can give different orders in JavaScript, Python and Go. Rejected for JQT's determinism guarantee, pending question 1.
+- **Sorted key order by default:** Identical in every implementation, but differs from jq and from the order users see in their file. Not chosen as the default; a sorted-order option is deferred to a later decision.
 - **A `$descendants` function** (`{"$descendants": {"input": "@store", "key": "price"}}`): No new path syntax, but much longer than `@store..price`, and it does not compose with following segments such as `.title`.
 - **A `maxDepth` argument on `..`:** Not needed for safety, because the step budget already bounds the walk, and it adds syntax.
 - **JSONata's `**`:** `..` is the RFC 9535 and jq spelling, and JQT paths already follow RFC 9535.
@@ -103,10 +110,10 @@ The spec and README recommend starting the search from the narrowest known path 
 
 - **Positive:**
   - Variable-depth data (trees, nested categories, configuration) can be queried in one path.
-  - The result order is identical in every implementation.
+  - The result order matches the input file and jq.
   - The budget, the type checker and the new warning make cost and accidental matches visible.
 - **Negative / tradeoffs:**
-  - Sorted order can surprise users who expect input order.
+  - Implementations can disagree on the order for objects with integer-like keys (§3 caveat).
   - `..` is easy to over-use on large documents.
   - The path grammar becomes more complex, and spread and `$get` paths accept less than references do.
 - **Follow-up, kept in sync per the change checklist:**
