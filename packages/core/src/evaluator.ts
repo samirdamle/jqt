@@ -43,6 +43,58 @@ interface EvalCtx {
   readonly provenance: Record<string, ProvenanceKind> | undefined;
 }
 
+/** Scope for one loop element; without `as` the element is only the current item (ADR-0014 §5). */
+function bindElement(
+  scope: Map<string, RuntimeValue>,
+  as: string | undefined,
+  item: RuntimeValue,
+): Map<string, RuntimeValue> {
+  if (as === undefined) return scope;
+  const inner = new Map(scope);
+  inner.set(as, item);
+  return inner;
+}
+
+/**
+ * `+` (ADR-0014 §2): every operand a number → sum (as `$add`); every operand a string → join
+ * (as `$concat`); every operand an array → concatenation. Anything else is a TYPE_ERROR.
+ */
+function evalPlus(
+  expr: Extract<ExprAst, { kind: "plus" }>,
+  scope: Map<string, RuntimeValue>,
+  current: RuntimeValue,
+  ctx: EvalCtx,
+): RuntimeValue {
+  const values = expr.items.map((item) => evalExpr(item, scope, current, ctx));
+  const fail = (message: string): RuntimeValue => {
+    if (ctx.mode === "lenient") return MISSING;
+    throw jqtError("TYPE_ERROR", "eval", expr.errPath, message);
+  };
+  const kinds = values.map((v) =>
+    v === MISSING ? "missing" : Array.isArray(v) ? "array" : v === null ? "null" : typeof v,
+  );
+  const first = kinds[0];
+  if (kinds.some((k) => k !== first) || !["number", "string", "array"].includes(first as string)) {
+    const shown = [...new Set(kinds)].join(", ");
+    return fail(`"+" needs all numbers, all strings or all arrays, got ${shown}`);
+  }
+  if (first === "number") {
+    let sum = 0;
+    for (const v of values) sum += v as number;
+    if (!Number.isFinite(sum)) {
+      if (ctx.mode === "lenient") return MISSING;
+      throw jqtError("INVALID_NUMBER", "eval", expr.errPath, '"+" overflow');
+    }
+    return sum === 0 ? 0 : sum;
+  }
+  if (first === "string") return (values as string[]).join("");
+  const out: JsonArray = [];
+  for (const v of values as JsonArray[]) {
+    for (const el of v) out.push(el);
+  }
+  return out;
+}
+
 function resolveRef(
   parsed: ParsedPath,
   scope: Map<string, RuntimeValue>,
@@ -93,8 +145,7 @@ function evalComparison(
     for (let i = 0; i < lhs.length; i++) {
       ctx.budget.step(errPath);
       const item = lhs[i] as JsonValue;
-      const innerScope = new Map(scope);
-      innerScope.set(comp.rhs.as, item);
+      const innerScope = bindElement(scope, comp.rhs.as, item);
       const matched = evalQuery(comp.rhs.where, innerScope, item, ctx);
       if (op === "$some" && matched) return true;
       if (op === "$every" && !matched) return false;
@@ -297,8 +348,7 @@ function evalExpr(
         for (let i = 0; i < input.length; i++) {
           ctx.budget.step(expr.errPath);
           const item = input[i] as JsonValue;
-          const innerScope = new Map(scope);
-          innerScope.set(expr.as, item);
+          const innerScope = bindElement(scope, expr.as, item);
           const mapped = evalExpr(expr.value, innerScope, item, ctx);
           if (mapped !== MISSING) out.push(mapped);
         }
@@ -314,8 +364,7 @@ function evalExpr(
         for (let i = 0; i < input.length; i++) {
           ctx.budget.step(expr.errPath);
           const item = input[i] as JsonValue;
-          const innerScope = new Map(scope);
-          innerScope.set(expr.as, item);
+          const innerScope = bindElement(scope, expr.as, item);
           if (evalQuery(expr.where, innerScope, item, ctx)) {
             out.push(deepClone(item, expr.errPath));
           }
@@ -333,7 +382,7 @@ function evalExpr(
           ctx.budget.step(expr.errPath);
           const item = input[i] as JsonValue;
           const innerScope = new Map(scope);
-          innerScope.set(expr.as, item);
+          if (expr.as !== undefined) innerScope.set(expr.as, item);
           innerScope.set(expr.acc, acc);
           acc = evalExpr(expr.value, innerScope, item, ctx);
         }
@@ -356,13 +405,23 @@ function evalExpr(
         for (let i = 0; i < input.length; i++) {
           ctx.budget.step(expr.errPath);
           const item = input[i] as JsonValue;
-          const innerScope = new Map(scope);
-          innerScope.set(expr.as, item);
+          const innerScope = bindElement(scope, expr.as, item);
           if (evalQuery(expr.where, innerScope, item, ctx)) {
             return deepClone(item, expr.errPath);
           }
         }
         return MISSING;
+      }
+      case "plus":
+        return evalPlus(expr, scope, current, ctx);
+      case "pipe": {
+        // Each step sees the previous result as the current item (ADR-0014 §4).
+        let value = evalExpr(expr.head, scope, current, ctx);
+        for (const step of expr.steps) {
+          if (value === MISSING) return MISSING;
+          value = evalExpr(step, scope, value, ctx);
+        }
+        return value;
       }
       case "call": {
         if (expr.name === "$coalesce") {
@@ -538,8 +597,7 @@ function evalByCall(
     for (let i = 0; i < items.length; i++) {
       budget.step(errPath);
       const item = items[i] as JsonValue;
-      const innerScope = new Map(scope);
-      innerScope.set(asName, item);
+      const innerScope = bindElement(scope, asName, item);
       const k = evalExpr(keyExpr, innerScope, item, ctx);
       if (typeof k !== "string") {
         if (mode === "lenient") return MISSING;
@@ -565,8 +623,7 @@ function evalByCall(
     for (let i = 0; i < items.length; i++) {
       budget.step(errPath);
       const item = items[i] as JsonValue;
-      const innerScope = new Map(scope);
-      innerScope.set(asName, item);
+      const innerScope = bindElement(scope, asName, item);
       const k = evalExpr(keyExpr, innerScope, item, ctx);
       if (typeof k !== "string") {
         if (mode === "lenient") return MISSING;
@@ -588,8 +645,7 @@ function evalByCall(
     for (let i = 0; i < items.length; i++) {
       budget.step(errPath);
       const item = items[i] as JsonValue;
-      const innerScope = new Map(scope);
-      innerScope.set(asName, item);
+      const innerScope = bindElement(scope, asName, item);
       const k = evalExpr(keyExpr, innerScope, item, ctx);
       if (typeof k !== "string") {
         if (mode === "lenient") return MISSING;
@@ -613,8 +669,7 @@ function evalByCall(
     for (let i = 0; i < items.length; i++) {
       budget.step(errPath);
       const item = items[i] as JsonValue;
-      const innerScope = new Map(scope);
-      innerScope.set(asName, item);
+      const innerScope = bindElement(scope, asName, item);
       const k = evalExpr(keyExpr, innerScope, item, ctx);
       if (k === MISSING) continue;
       if (!seen.some((sk) => deepEqual(sk, k))) {
@@ -638,8 +693,7 @@ function evalByCall(
   for (let i = 0; i < items.length; i++) {
     budget.step(errPath);
     const item = items[i] as JsonValue;
-    const innerScope = new Map(scope);
-    innerScope.set(asName, item);
+    const innerScope = bindElement(scope, asName, item);
     keyed.push({ item, key: evalExpr(keyExpr, innerScope, item, ctx), index: i });
   }
   const rank = (v: RuntimeValue): number => {

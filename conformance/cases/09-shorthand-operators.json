@@ -1,0 +1,1212 @@
+{
+  "suite": "09-shorthand-operators",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "plus-numbers",
+      "title": "Add numbers with +",
+      "description": "+ adds operands that are all numbers",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §2",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "total": {
+            "+": [
+              "@price",
+              "@tax"
+            ]
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "total": 12.5
+        }
+      }
+    },
+    {
+      "id": "plus-strings",
+      "title": "Join strings with +",
+      "description": "+ joins operands that are all strings",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §2",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "name": {
+            "+": [
+              "@first",
+              " ",
+              "@last"
+            ]
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "name": "Ada Lovelace"
+        }
+      }
+    },
+    {
+      "id": "plus-arrays",
+      "title": "Concatenate arrays with +",
+      "description": "+ concatenates operands that are all arrays, keeping order and duplicates",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "all": {
+            "+": [
+              "@tags",
+              "@more",
+              [
+                "math"
+              ]
+            ]
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "all": [
+            "math",
+            "poetry",
+            "math"
+          ]
+        }
+      }
+    },
+    {
+      "id": "plus-mixed-number-string-error",
+      "title": "Reject adding a number to a string",
+      "description": "+ never converts types: number with string is a TYPE_ERROR",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §2 rule 4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "x": {
+            "+": [
+              "@price",
+              "@first"
+            ]
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval",
+        "path": "$.=.x[\"+\"]"
+      }
+    },
+    {
+      "id": "plus-missing-operand-error",
+      "title": "Reject a missing operand",
+      "description": "A MISSING operand is a TYPE_ERROR in Strict mode",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §2 rule 4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "x": {
+            "+": [
+              "@price",
+              "@discount"
+            ]
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval",
+        "path": "$.=.x[\"+\"]"
+      }
+    },
+    {
+      "id": "plus-null-lenient-missing",
+      "title": "Omit a sum with a null operand in Lenient mode",
+      "description": "In Lenient mode an invalid operand makes + return MISSING, so the key is omitted",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §2 rule 4; ADR-0004",
+      "mode": "lenient",
+      "execution": "document",
+      "query": {
+        "=": {
+          "first": "@first",
+          "x": {
+            "+": [
+              "@first",
+              "@nick"
+            ]
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "first": "Ada"
+        }
+      }
+    },
+    {
+      "id": "plus-one-operand-error",
+      "title": "Reject + with one operand",
+      "description": "+ needs at least 2 operands",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §2 rule 1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "x": {
+            "+": [
+              "@price"
+            ]
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "code": "ARITY_ERROR",
+        "phase": "validate",
+        "path": "$.=.x[\"+\"]"
+      }
+    },
+    {
+      "id": "op-not-array-error",
+      "title": "Reject an operator without an array",
+      "description": "Operator operands must be an array",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "x": {
+            "+": "@price"
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate",
+        "path": "$.=.x[\"+\"]"
+      }
+    },
+    {
+      "id": "op-extra-key-error",
+      "title": "Reject other keys beside an operator",
+      "description": "An operator object has exactly one key",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "x": {
+            "+": [
+              1,
+              2
+            ],
+            "label": "sum"
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate",
+        "path": "$.=.x.label"
+      }
+    },
+    {
+      "id": "op-literal-key-via-object",
+      "title": "Output a key named + with $object",
+      "description": "A literal output key named + is written with $object",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$object": [
+            [
+              "+",
+              "@price"
+            ]
+          ]
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "+": 10
+        }
+      }
+    },
+    {
+      "id": "coalesce-skips-null-and-missing",
+      "title": "Use the first present value with ??",
+      "description": "?? skips MISSING and null and returns the first other value",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "display": {
+            "??": [
+              "@nick",
+              "@alias",
+              "@first"
+            ]
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "display": "Ada"
+        }
+      }
+    },
+    {
+      "id": "coalesce-keeps-false-zero-empty",
+      "title": "Keep false, 0 and empty strings with ??",
+      "description": "false, 0 and \"\" are values, not absent",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": [
+          {
+            "??": [
+              "@off",
+              true
+            ]
+          },
+          {
+            "??": [
+              "@zero",
+              1
+            ]
+          },
+          {
+            "??": [
+              "@empty",
+              "x"
+            ]
+          }
+        ]
+      },
+      "input": {
+        "off": false,
+        "zero": 0,
+        "empty": ""
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          false,
+          0,
+          ""
+        ]
+      }
+    },
+    {
+      "id": "coalesce-all-absent-omits",
+      "title": "Omit the key when nothing is present",
+      "description": "?? returns MISSING when every operand is MISSING or null",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "first": "@first",
+          "d": {
+            "??": [
+              "@nick",
+              "@alias"
+            ]
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "first": "Ada"
+        }
+      }
+    },
+    {
+      "id": "coalesce-short-circuit",
+      "title": "Stop at the first present value",
+      "description": "Operands after the first present value are not evaluated",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "d": {
+            "??": [
+              "@first",
+              {
+                "$divide": [
+                  1,
+                  0
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "d": "Ada"
+        }
+      }
+    },
+    {
+      "id": "coalesce-empty-error",
+      "title": "Reject ?? with no operands",
+      "description": "?? needs at least one operand",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "d": {
+            "??": []
+          }
+        }
+      },
+      "input": {
+        "first": "Ada",
+        "last": "Lovelace",
+        "nick": null,
+        "price": 10,
+        "tax": 2.5,
+        "tags": [
+          "math"
+        ],
+        "more": [
+          "poetry"
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "code": "ARITY_ERROR",
+        "phase": "validate",
+        "path": "$.=.d[\"??\"]"
+      }
+    },
+    {
+      "id": "pipe-filter-sort-map",
+      "title": "Chain steps with a pipeline",
+      "description": "Each step receives the previous result as @; loop input defaults to @",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §4, §5",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "top": {
+            "|>": [
+              "@orders",
+              {
+                "$filter": {
+                  "where": {
+                    "status": {
+                      "==": "PAID"
+                    }
+                  }
+                }
+              },
+              {
+                "$orderBy": {
+                  "key": "@amount",
+                  "direction": "desc"
+                }
+              },
+              {
+                "$map": {
+                  "value": "@id"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "input": {
+        "limit": 6,
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID",
+            "amount": 5
+          },
+          {
+            "id": 2,
+            "status": "OPEN",
+            "amount": 9
+          },
+          {
+            "id": 3,
+            "status": "PAID",
+            "amount": 7
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "top": [
+            3,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": "pipe-step-reads-root",
+      "title": "Read the root inside a pipeline step",
+      "description": "@@ still refers to the root inside a step",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §4 rule 2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "|>": [
+            "@orders",
+            {
+              "$filter": {
+                "where": {
+                  "amount": {
+                    "$gt": "@@.limit"
+                  }
+                }
+              }
+            },
+            {
+              "$map": {
+                "value": "@id"
+              }
+            }
+          ]
+        }
+      },
+      "input": {
+        "limit": 6,
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID",
+            "amount": 5
+          },
+          {
+            "id": 2,
+            "status": "OPEN",
+            "amount": 9
+          },
+          {
+            "id": 3,
+            "status": "PAID",
+            "amount": 7
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "pipe-object-step",
+      "title": "Shape a value in a pipeline step",
+      "description": "An object step reads the previous result as the current item",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §4 rule 4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "|>": [
+            {
+              "$find": {
+                "input": "@orders",
+                "where": {
+                  "id": {
+                    "==": 2
+                  }
+                }
+              }
+            },
+            {
+              "...": [
+                "id"
+              ],
+              "big": {
+                "?": {
+                  "amount": {
+                    ">": 8
+                  }
+                },
+                "=": true,
+                ":": false
+              }
+            }
+          ]
+        }
+      },
+      "input": {
+        "limit": 6,
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID",
+            "amount": 5
+          },
+          {
+            "id": 2,
+            "status": "OPEN",
+            "amount": 9
+          },
+          {
+            "id": 3,
+            "status": "PAID",
+            "amount": 7
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "id": 2,
+          "big": true
+        }
+      }
+    },
+    {
+      "id": "pipe-stops-on-missing",
+      "title": "Stop a pipeline when a step has no result",
+      "description": "A MISSING value stops the pipeline, so later steps do not run",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §4 rule 3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": "ok",
+          "x": {
+            "|>": [
+              {
+                "$find": {
+                  "input": "@orders",
+                  "where": {
+                    "id": {
+                      "==": 9
+                    }
+                  }
+                }
+              },
+              {
+                "$divide": [
+                  1,
+                  0
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "input": {
+        "limit": 6,
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID",
+            "amount": 5
+          },
+          {
+            "id": 2,
+            "status": "OPEN",
+            "amount": 9
+          },
+          {
+            "id": 3,
+            "status": "PAID",
+            "amount": 7
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "r": "ok"
+        }
+      }
+    },
+    {
+      "id": "pipe-no-step-error",
+      "title": "Reject a pipeline without steps",
+      "description": "|> needs a value and at least one step",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §4 rule 1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "|>": [
+            "@orders"
+          ]
+        }
+      },
+      "input": {
+        "limit": 6,
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID",
+            "amount": 5
+          },
+          {
+            "id": 2,
+            "status": "OPEN",
+            "amount": 9
+          },
+          {
+            "id": 3,
+            "status": "PAID",
+            "amount": 7
+          }
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "code": "ARITY_ERROR",
+        "phase": "validate",
+        "path": "$.=[\"|>\"]"
+      }
+    },
+    {
+      "id": "loop-without-as",
+      "title": "Loop without naming the element",
+      "description": "Without as, the element is the current item",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §5",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "rows": {
+            "$map": {
+              "input": "@orders",
+              "value": {
+                "...": [
+                  "id"
+                ],
+                "paid": {
+                  "?": {
+                    "status": {
+                      "==": "PAID"
+                    }
+                  },
+                  "=": true,
+                  ":": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "limit": 6,
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID",
+            "amount": 5
+          },
+          {
+            "id": 2,
+            "status": "OPEN",
+            "amount": 9
+          },
+          {
+            "id": 3,
+            "status": "PAID",
+            "amount": 7
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "rows": [
+            {
+              "id": 1,
+              "paid": true
+            },
+            {
+              "id": 2,
+              "paid": false
+            },
+            {
+              "id": 3,
+              "paid": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "reduce-without-as",
+      "title": "Sum with $reduce without as",
+      "description": "$reduce needs acc but not as",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §5 rule 1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "total": {
+            "$reduce": {
+              "input": "@orders",
+              "acc": "sum",
+              "initial": 0,
+              "value": {
+                "+": [
+                  "@sum",
+                  "@amount"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "limit": 6,
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID",
+            "amount": 5
+          },
+          {
+            "id": 2,
+            "status": "OPEN",
+            "amount": 9
+          },
+          {
+            "id": 3,
+            "status": "PAID",
+            "amount": 7
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "total": 21
+        }
+      }
+    },
+    {
+      "id": "quantifier-without-as",
+      "title": "Test array elements without as",
+      "description": "$some, $every and $none accept { where } without as",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §5 rule 1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "orders": {
+            "$every": {
+              "where": {
+                "amount": {
+                  "$gt": 0
+                }
+              }
+            }
+          }
+        },
+        "=": "all positive"
+      },
+      "input": {
+        "limit": 6,
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID",
+            "amount": 5
+          },
+          {
+            "id": 2,
+            "status": "OPEN",
+            "amount": 9
+          },
+          {
+            "id": 3,
+            "status": "PAID",
+            "amount": 7
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": "all positive"
+      }
+    },
+    {
+      "id": "loop-input-defaults-to-current",
+      "title": "Loop over the current item without input",
+      "description": "Without input, a loop iterates over @",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §5",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$map": {
+            "input": "@orders",
+            "value": {
+              "|>": [
+                "@id",
+                {
+                  "+": [
+                    "@",
+                    100
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "input": {
+        "limit": 6,
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID",
+            "amount": 5
+          },
+          {
+            "id": 2,
+            "status": "OPEN",
+            "amount": 9
+          },
+          {
+            "id": 3,
+            "status": "PAID",
+            "amount": 7
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          101,
+          102,
+          103
+        ]
+      }
+    },
+    {
+      "id": "loop-input-default-non-array-error",
+      "title": "Reject a loop over a non-array current item",
+      "description": "When input defaults to @ and @ is not an array, Strict mode raises TYPE_ERROR",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §5; ADR-0004",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$map": {
+            "value": "@id"
+          }
+        }
+      },
+      "input": {
+        "limit": 6,
+        "orders": [
+          {
+            "id": 1,
+            "status": "PAID",
+            "amount": 5
+          },
+          {
+            "id": 2,
+            "status": "OPEN",
+            "amount": 9
+          },
+          {
+            "id": 3,
+            "status": "PAID",
+            "amount": 7
+          }
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval",
+        "path": "$.=.$map"
+      }
+    },
+    {
+      "id": "nested-loops-keep-as",
+      "title": "Name the outer element in nested loops",
+      "description": "as is still needed to reach an outer element from an inner loop",
+      "category": "shorthand-operators",
+      "specRef": "ADR-0014 §5 rule 3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$map": {
+            "input": "@groups",
+            "as": "g",
+            "value": {
+              "$map": {
+                "input": "@items",
+                "value": {
+                  "+": [
+                    "@g.prefix",
+                    "@"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "groups": [
+          {
+            "prefix": "a-",
+            "items": [
+              "x",
+              "y"
+            ]
+          },
+          {
+            "prefix": "b-",
+            "items": [
+              "z"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          [
+            "a-x",
+            "a-y"
+          ],
+          [
+            "b-z"
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -664,3 +664,57 @@ describe("complete stdlib coverage", () => {
     ).toMatchObject({ kind: "match", output: { o: { k: 1 } } });
   });
 });
+
+describe("shorthand operators and optional loop arguments (ADR-0014)", () => {
+  const run = (doc: unknown, input: unknown, mode?: "lenient") =>
+    evaluate(compile(doc, mode ? { mode } : {}), input);
+
+  it("raises INVALID_NUMBER when + overflows, MISSING in lenient mode", () => {
+    const big = { a: Number.MAX_VALUE };
+    expectJqtError(() => run({ "=": { "+": ["@a", "@a"] } }, big), "INVALID_NUMBER", "eval");
+    expect(run({ "=": { x: { "+": ["@a", "@a"] }, y: 1 } }, big, "lenient")).toMatchObject({
+      output: { y: 1 },
+    });
+    expect(run({ "=": { "+": [-0, 0] } }, {})).toMatchObject({ output: 0 });
+  });
+
+  it("rejects + over objects and booleans", () => {
+    expectJqtError(() => run({ "=": { "+": [{ a: 1 }, { b: 2 }] } }, {}), "TYPE_ERROR", "eval");
+    expectJqtError(() => run({ "=": { "+": [true, false] } }, {}), "TYPE_ERROR", "eval");
+  });
+
+  it("keeps $reduce acc rules when as is omitted or reused", () => {
+    expect(
+      run({ "=": { $reduce: { acc: "n", initial: 0, value: { "+": ["@n", 1] } } } }, [1, 2, 3]),
+    ).toMatchObject({ output: 3 });
+    expectJqtError(
+      () =>
+        compile({
+          "=": { $reduce: { input: "@xs", as: "n", acc: "n", initial: 0, value: "@n" } },
+        }),
+      "SHADOWED_BINDING",
+      "validate",
+    );
+  });
+
+  it("does not leak loop bindings when as is omitted", () => {
+    expectJqtError(
+      () =>
+        compile({
+          "=": {
+            $map: { input: "@xs", as: "x", value: { $map: { input: "@ys", as: "x", value: 1 } } },
+          },
+        }),
+      "SHADOWED_BINDING",
+      "validate",
+    );
+    expect(
+      run(
+        {
+          "=": { $map: { input: "@xs", value: { $map: { input: "@ys", as: "x", value: "@x" } } } },
+        },
+        { xs: [{ ys: [1] }, { ys: [2, 3] }] },
+      ),
+    ).toMatchObject({ output: [[1], [2, 3]] });
+  });
+});

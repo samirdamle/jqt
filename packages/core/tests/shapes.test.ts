@@ -850,3 +850,63 @@ describe("inferOutput for conditionals, $cases and spread (ADR-0011, ADR-0012)",
     });
   });
 });
+
+describe("inferOutput for +, ??, |> and loops without as (ADR-0014)", () => {
+  const input = {
+    first: "string",
+    "nick?": "string|null",
+    age: "number",
+    tags: ["string"],
+    nums: ["number"],
+    items: [{ name: "string", price: "number" }],
+  } satisfies JqtShape;
+  const infer = (doc: unknown, mode?: "lenient"): JqtShape =>
+    inferOutput(compile(doc, mode ? { mode } : {}), input);
+
+  it("infers + from proven operand kinds", () => {
+    expect(infer({ "=": { "+": ["@age", 1] } })).toBe("number");
+    expect(infer({ "=": { "+": ["@first", "!"] } })).toBe("string");
+    expect(infer({ "=": { "+": ["@tags", ["x"]] } })).toEqual(["string"]);
+    expect(infer({ "=": { "+": ["@tags", "@nums"] } })).toEqual(["any"]);
+    expect(infer({ "=": { x: { "+": ["@nick", "!"] } } })).toEqual({ x: "any" });
+    expect(infer({ "=": { x: { "+": ["@nick", "!"] } } }, "lenient")).toEqual({ "x?": "any" });
+  });
+
+  it("infers ?? like $coalesce", () => {
+    expect(infer({ "=": { d: { "??": ["@nick", "@first"] } } })).toEqual(
+      inferOutput(compile({ "=": { d: { $coalesce: ["@nick", "@first"] } } }), input),
+    );
+  });
+
+  it("infers each pipeline step against the previous result", () => {
+    expect(
+      infer({
+        "=": {
+          "|>": [
+            "@items",
+            { $filter: { where: { price: { ">": 1 } } } },
+            { $map: { value: "@name" } },
+          ],
+        },
+      }),
+    ).toEqual(["string"]);
+    expect(
+      infer({
+        "=": {
+          x: { "|>": [{ $find: { input: "@items", where: { price: { ">": 1 } } } }, "@price"] },
+        },
+      }),
+    ).toEqual({
+      "x?": "number",
+    });
+  });
+
+  it("infers loops without as from the current element", () => {
+    expect(infer({ "=": { $map: { input: "@items", value: "@price" } } })).toEqual(["number"]);
+    expect(
+      infer({
+        "=": { $reduce: { input: "@nums", acc: "s", initial: 0, value: { "+": ["@s", "@"] } } },
+      }),
+    ).toBe("number");
+  });
+});

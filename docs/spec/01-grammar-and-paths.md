@@ -103,7 +103,7 @@ The ordering operators have a symbolic and a named spelling ([ADR-0012](../adr/0
 
 ---
 
-## 3. Expressions, Conditionals and Spread (`=`, `:`, `...`)
+## 3. Expressions, Conditionals, Spread and Operators (`=`, `:`, `...`, `+`, `??`, `|>`)
 
 ```ebnf
 Expression     ::= Null | Boolean | Number
@@ -111,6 +111,7 @@ Expression     ::= Null | Boolean | Number
                  | Reference                                       (* starts with "@" *)
                  | ArrayExpr
                  | LiteralExpr
+                 | OperatorExpr
                  | ConditionalExpr
                  | CasesExpr
                  | MapExpr
@@ -121,6 +122,9 @@ Expression     ::= Null | Boolean | Number
 ArrayExpr      ::= "[" (Expression ("," Expression)*)? "]"
 LiteralExpr    ::= "{" '"$literal"' ":" JsonValue "}"
 
+OperatorExpr   ::= "{" OperatorKey ":" "[" Expression ("," Expression)* "]" "}"
+OperatorKey    ::= '"+"' | '"??"' | '"|>"'                        (* "+", "|>": min 2 operands *)
+
 ConditionalExpr::= "{" CondMember ("," CondMember)* "}"           (* keys from "?", "=", ":" only *)
 CondMember     ::= '"?"' ":" Query | '"="' ":" Expression | '":"' ":" Expression
 CasesExpr      ::= "{" '"$cases"' ":" "[" Branch ("," Branch)* "]" "}"  (* min 1 *)
@@ -128,13 +132,13 @@ Branch         ::= "{" BranchMember ("," BranchMember)* "}"       (* keys from "
 BranchMember   ::= '"?"' ":" Query | '"="' ":" Expression
 
 MapExpr        ::= "{" '"$map"' ":" "{"
-                      '"input"' ":" Expression ","
-                      '"as"' ":" Identifier ","
+                      ('"input"' ":" Expression ",")?             (* default "@" *)
+                      ('"as"' ":" Identifier ",")?                (* optional *)
                       '"value"' ":" Expression
-                   "}" "}"
+                   "}" "}"                                        (* members in any order *)
 FilterExpr     ::= "{" '"$filter"' ":" "{"
-                      '"input"' ":" Expression ","
-                      '"as"' ":" Identifier ","
+                      ('"input"' ":" Expression ",")?
+                      ('"as"' ":" Identifier ",")?
                       '"where"' ":" Query
                    "}" "}"
 FunctionExpr   ::= "{" FuncName ":" Expression "}"
@@ -142,7 +146,8 @@ FuncName       ::= "$" CoreStdName | "$ext." ExtNamespace "." ExtName
 
 ObjectExpr     ::= "{" (ObjectEntry ("," ObjectEntry)*)? "}"
 ObjectEntry    ::= '"..."' ":" Spread | OutputKey ":" Expression
-                   (* no key may start with "$"; no key may be "?", "=" or ":"; at most one "..." *)
+                   (* no key may start with "$"; no key may be "?", "=", ":", "+", "??" or "|>";
+                      at most one "..." *)
 Spread         ::= "true"
                  | "[" PathString ("," PathString)* "]"            (* min 1, unique *)
                  | "{" (PathString ":" PathString) ("," PathString ":" PathString)* "}"  (* min 1 *)
@@ -153,10 +158,11 @@ Spread         ::= "true"
 An object in expression position is classified in this order ([ADR-0012](../adr/0012-transform-equality-and-spread-symbols.md) §4):
 
 1. It contains any key starting with `$` → `LiteralExpr`, `CasesExpr`, `MapExpr`, `FilterExpr` or `FunctionExpr`. It `MUST` have **exactly one** key; mixing `$` keys with other keys `MUST` raise `SCHEMA_ERROR`.
-2. It contains any of `"?"`, `"="`, `":"` → `ConditionalExpr`. Any other key alongside them `MUST` raise `SCHEMA_ERROR`.
-3. Otherwise → `ObjectExpr`, which may contain one `"..."` key.
+2. It contains any of `"+"`, `"??"`, `"|>"` → `OperatorExpr` ([ADR-0014](../adr/0014-shorthand-operators-and-optional-as.md) §1). It `MUST` have exactly one key (`SCHEMA_ERROR` otherwise) and its value `MUST` be an array (`SCHEMA_ERROR`).
+3. It contains any of `"?"`, `"="`, `":"` → `ConditionalExpr`. Any other key alongside them `MUST` raise `SCHEMA_ERROR`.
+4. Otherwise → `ObjectExpr`, which may contain one `"..."` key.
 
-Producing a literal output key named `"?"`, `"="`, `":"` or `"..."` requires `$object` or `$literal`.
+Producing a literal output key named `"?"`, `"="`, `":"`, `"..."`, `"+"`, `"??"` or `"|>"` requires `$object` or `$literal`.
 
 ### 3.2 Conditional expressions
 
@@ -212,7 +218,25 @@ A conditional is evaluated against the **current item** (`@`): the root at the t
    - **Deep override rule:** When `"...": true` (or a path copy) produces an object at key `k`, and the object explicitly sets `k` to a new value, the explicit value **replaces** the entire value at `k`. It does **not** deep-merge. Use `$merge` for deep merging.
 7. **Non-object current item:** `"...": true` on a current item that is not an object raises `TYPE_ERROR` in `strict` mode and copies nothing in `lenient` mode.
 
-### 3.5 Other expression rules
+### 3.5 Operators (`+`, `??`, `|>`)
+
+Operators are expression forms, not functions: they are not in the stdlib manifest and do not change the function counts ([ADR-0014](../adr/0014-shorthand-operators-and-optional-as.md)). Operands are evaluated left to right. Error paths name the operator in brackets, for example `$.=.total["+"]`.
+
+| Operator | Example | Result |
+|---|---|---|
+| `+` | `{"+": ["@price", "@tax"]}` | Sum when every operand is a number |
+| | `{"+": ["@first", " ", "@last"]}` | Concatenation when every operand is a string |
+| | `{"+": ["@tags", ["new"]]}` | Concatenation when every operand is an array |
+| `??` | `{"??": ["@nick", "@first", "Unknown"]}` | First operand that is neither `MISSING` nor `null` |
+| `\|>` | `{"\|>": ["@orders", {"$filter": {"where": Q}}, {"$map": {"value": "@id"}}]}` | Each step evaluated with the previous result as the current item |
+
+1. **`+` arity and types:** `+` `MUST` have at least 2 operands (`ARITY_ERROR`, `phase: "validate"`). If the operands are not all numbers, all strings or all arrays, including any `MISSING`, `null`, boolean or object operand, `+` raises `TYPE_ERROR` in `strict` mode and returns `MISSING` in `lenient` mode. There is no implicit conversion: `{"+": [1, "a"]}` is an error, not `"1a"`.
+2. **`+` numbers:** follow `$add`, including `INVALID_NUMBER` on a non-finite result and `-0` normalized to `0`. Array concatenation keeps order and duplicates.
+3. **`??`** has the semantics of `$coalesce`: it `MUST` have at least 1 operand (`ARITY_ERROR`), stops at the first operand that is neither `MISSING` nor `null` without evaluating the rest, and returns `MISSING` if none qualifies. `false`, `0` and `""` are values.
+4. **`|>`** `MUST` have a value and at least one step (`ARITY_ERROR` with fewer than 2 operands). The first operand is evaluated in the enclosing scope. Each step is evaluated with the previous result as its current item, so `@`, bare predicate keys and `...` refer to that value. `@@` still refers to the root and active `as` bindings stay visible. Steps introduce no binding.
+5. **`|>` and `MISSING`:** if the value or any step evaluates to `MISSING`, the pipeline returns `MISSING` and later steps are not evaluated.
+
+### 3.6 Other expression rules
 
 1. **Plain strings vs. references:** In expression position, any JSON string beginning with `@` is parsed as a `Reference`. A literal string beginning with `@` `MUST` be wrapped in `{"$literal": "@..."}`. Backslash escaping (`\@`) is **not** recognized (ADR-0001).
 2. **Inside `$literal`:** The value of `$literal` is returned verbatim without reference parsing or function evaluation.
@@ -278,7 +302,8 @@ Identifier     ::= [A-Za-z_] [A-Za-z0-9_]*
    1. Check active `as` bindings (only one match is possible because shadowing is forbidden).
    2. Otherwise, read property `name` from the current item (`@`).
    3. Note: `@@` always resolves to the root source document regardless of active `as` bindings.
-5. **Scope lifetime:** A binding introduced by `$map`, `$filter` or another loop is visible only inside that operator's `value` or `where` subtree (not inside `input`, and not in sibling keys).
+5. **Optional `as` and `input`** ([ADR-0014](../adr/0014-shorthand-operators-and-optional-as.md) §5): in every loop (`$map`, `$filter`, `$find`, `$reduce`, `$groupBy`, `$keyBy`, `$countBy`, `$uniqBy`, `$sortBy`, `$orderBy`) and in the `$some` / `$every` / `$none` quantifiers, `as` is optional. Without `as`, no binding is introduced and the element is reachable only as the current item (`@`, `@field`, bare predicate keys, `...`). In loops, `input` is optional and defaults to `"@"`. `$reduce` still requires `acc`, `initial` and `value`.
+6. **Scope lifetime:** A binding introduced by `$map`, `$filter` or another loop is visible only inside that operator's `value` or `where` subtree (not inside `input`, and not in sibling keys).
 
 ---
 

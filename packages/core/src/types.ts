@@ -30,7 +30,7 @@ export interface ComparisonEntryAst {
   readonly errPath: string;
   readonly rhs:
     | ComparisonRhsAst
-    | { readonly kind: "quantifier"; readonly as: string; readonly where: QueryAst };
+    | { readonly kind: "quantifier"; readonly as: string | undefined; readonly where: QueryAst };
 }
 
 export type QueryAst =
@@ -67,24 +67,40 @@ export type ExprAst =
   | {
       readonly kind: "map";
       readonly input: ExprAst;
-      readonly as: string;
+      /** The `as` binding; `undefined` when omitted (ADR-0014 §5). */
+      readonly as: string | undefined;
       readonly value: ExprAst;
       readonly errPath: string;
     }
   | {
       readonly kind: "filter";
       readonly input: ExprAst;
-      readonly as: string;
+      /** The `as` binding; `undefined` when omitted (ADR-0014 §5). */
+      readonly as: string | undefined;
       readonly where: QueryAst;
       readonly errPath: string;
     }
   | {
       readonly kind: "reduce";
       readonly input: ExprAst;
-      readonly as: string;
+      /** The `as` binding; `undefined` when omitted (ADR-0014 §5). */
+      readonly as: string | undefined;
       readonly acc: string;
       readonly initial: ExprAst;
       readonly value: ExprAst;
+      readonly errPath: string;
+    }
+  | {
+      /** `{"+": [...]}`: number sum, string or array concatenation (ADR-0014 §2). */
+      readonly kind: "plus";
+      readonly items: readonly ExprAst[];
+      readonly errPath: string;
+    }
+  | {
+      /** `{"|>": [head, ...steps]}`: each step sees the previous result as `@` (ADR-0014 §4). */
+      readonly kind: "pipe";
+      readonly head: ExprAst;
+      readonly steps: readonly ExprAst[];
       readonly errPath: string;
     }
   | {
@@ -97,7 +113,8 @@ export type ExprAst =
       readonly kind: "byCall";
       readonly name: "$groupBy" | "$keyBy" | "$countBy" | "$uniqBy" | "$sortBy" | "$orderBy";
       readonly input: ExprAst;
-      readonly as: string;
+      /** The `as` binding; `undefined` when omitted (ADR-0014 §5). */
+      readonly as: string | undefined;
       readonly key: ExprAst;
       readonly direction: ExprAst | undefined;
       readonly errPath: string;
@@ -105,7 +122,8 @@ export type ExprAst =
   | {
       readonly kind: "find";
       readonly input: ExprAst;
-      readonly as: string;
+      /** The `as` binding; `undefined` when omitted (ADR-0014 §5). */
+      readonly as: string | undefined;
       readonly where: QueryAst;
       readonly errPath: string;
     };

@@ -252,6 +252,7 @@ export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   "stats-pack": "Stats",
   "extensions-budgets": "Extensions & Limits",
   "conditionals-symbols": "Conditionals",
+  "shorthand-operators": "Shorthand",
 };
 
 export const SHORT_LABELS: Readonly<Record<string, string>> = {
@@ -337,6 +338,15 @@ export const SHORT_LABELS: Readonly<Record<string, string>> = {
   "cmp-named-ordering": "$gte and $lt",
   "cases-first-match-wins": "$cases",
   "if-removed": "$if removed",
+
+  "plus-numbers": "+ numbers",
+  "plus-strings": "+ strings",
+  "plus-arrays": "+ arrays",
+  "plus-mixed-number-string-error": "No coercion",
+  "coalesce-skips-null-and-missing": "?? fallback",
+  "pipe-filter-sort-map": "|> pipeline",
+  "loop-without-as": "Loop without as",
+  "loop-input-defaults-to-current": "Loop over @",
 };
 
 export function formatShortLabel(tc: Pick<GalleryCase, "id" | "title">): string {

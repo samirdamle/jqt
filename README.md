@@ -100,7 +100,6 @@ A JQT document reads as "if `?` matches, produce `=`, otherwise `:`". The same `
     "paid": {
       "$map": {
         "input": "@orders",
-        "as": "o",
         "value": { "?": { "status": { "==": "PAID" } }, "=": { "...": ["id", "amount"] } }
       }
     }
@@ -109,6 +108,31 @@ A JQT document reads as "if `?` matches, produce `=`, otherwise `:`". The same `
 ```
 
 Inside the `$map`, `?` and `...` act on each order, and orders that don't match are left out. The transform `=` can return any JSON value, not only an object: `{ "=": "@email" }` returns a string.
+
+## Shorthand Operators
+
+`+`, `??` and `|>` cover the most common steps, and loops don't need to name their element:
+
+```json
+{
+  "=": {
+    "name": { "+": ["@first", " ", "@last"] },
+    "display": { "??": ["@nick", "@first", "Unknown"] },
+    "topPaid": {
+      "|>": [
+        "@orders",
+        { "$filter": { "where": { "status": { "==": "PAID" } } } },
+        { "$orderBy": { "key": "@amount", "direction": "desc" } },
+        { "$map": { "value": "@id" } }
+      ]
+    }
+  }
+}
+```
+
+- `+` adds numbers, joins strings or concatenates arrays. It never converts types: `{"+": [1, "a"]}` is an error, not `"1a"`.
+- `??` returns the first value that is neither missing nor `null`; `false`, `0` and `""` count as values.
+- `|>` passes each result to the next step as `@`. Loops take `@` as their `input` when it is omitted, and `as` is only needed when an inner loop refers to an outer element.
 
 ## How JQT Compares
 
@@ -169,8 +193,8 @@ Exit codes: `0` success/match, `1` noMatch (single-document mode), `2` structure
 
 - **Language spec:** [`docs/spec/01-grammar-and-paths.md`](docs/spec/01-grammar-and-paths.md) · [`02-operators-and-semantics.md`](docs/spec/02-operators-and-semantics.md) · [`03-stdlib-v1.md`](docs/spec/03-stdlib-v1.md) · [`04-pack-stats-v1.md`](docs/spec/04-pack-stats-v1.md)
 - **Machine-readable assets:** [`jqt-v1.schema.json`](docs/spec/jqt-v1.schema.json) · [`stdlib-v1.json`](docs/spec/stdlib-v1.json) · [`pack-stats-v1.json`](docs/spec/pack-stats-v1.json)
-- **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`–`ADR-0013`)
-- **Language-agnostic conformance suite:** [`conformance/README.md`](conformance/README.md) (107 deterministic cases, including the opt-in `$stats` pack)
+- **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`–`ADR-0014`)
+- **Language-agnostic conformance suite:** [`conformance/README.md`](conformance/README.md) (133 deterministic cases, including the opt-in `$stats` pack)
 - **Security model:** [`SECURITY.md`](SECURITY.md)
 
 ## License

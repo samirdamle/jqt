@@ -210,7 +210,7 @@ describe("playground helpers", () => {
     expect(formatShortLabel({ id: "ref-literal-at-string-and-object" })).toBe("Escape @");
     expect(formatShortLabel({ id: "custom-id", title: "Fallback title" })).toBe("Fallback title");
     expect(formatShortLabel({ id: "custom-id" })).toBe("custom-id");
-    expect(Object.keys(SHORT_LABELS)).toHaveLength(75);
+    expect(Object.keys(SHORT_LABELS)).toHaveLength(83);
 
     const exported = JSON.parse(
       buildConformanceCase(

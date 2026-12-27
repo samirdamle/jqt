@@ -499,7 +499,7 @@ function checkQueryPaths(
             );
             const elem = Array.isArray(baseShape) ? baseShape[0] : "any";
             const nextBindings = new Map(bindings);
-            nextBindings.set(comp.rhs.as, elem);
+            if (comp.rhs.as !== undefined) nextBindings.set(comp.rhs.as, elem);
             checkQueryPaths(comp.rhs.where, rootShape, elem, nextBindings, diagnostics);
           }
         }
@@ -626,7 +626,7 @@ function checkExprContracts(
       assertCompatibleArg(inputShape, "array", "$map", expr.errPath);
       const elem = Array.isArray(inputShape) ? inputShape[0] : "any";
       const inner = new Map(bindings);
-      inner.set(expr.as, elem);
+      if (expr.as !== undefined) inner.set(expr.as, elem);
       checkExprContracts(expr.value, rootShape, elem, inner, diagnostics);
       return;
     }
@@ -637,7 +637,7 @@ function checkExprContracts(
       assertCompatibleArg(inputShape, "array", `$${expr.kind}`, expr.errPath);
       const elem = Array.isArray(inputShape) ? inputShape[0] : "any";
       const inner = new Map(bindings);
-      inner.set(expr.as, elem);
+      if (expr.as !== undefined) inner.set(expr.as, elem);
       checkQueryPaths(expr.where, rootShape, elem, inner, diagnostics);
       return;
     }
@@ -648,7 +648,7 @@ function checkExprContracts(
       const elem = Array.isArray(inputShape) ? inputShape[0] : "any";
       checkExprContracts(expr.initial, rootShape, currentShape, bindings, diagnostics);
       const inner = new Map(bindings);
-      inner.set(expr.as, elem);
+      if (expr.as !== undefined) inner.set(expr.as, elem);
       inner.set(expr.acc, "any");
       checkExprContracts(expr.value, rootShape, elem, inner, diagnostics);
       return;
@@ -659,10 +659,46 @@ function checkExprContracts(
       assertCompatibleArg(inputShape, "array", expr.name, expr.errPath);
       const elem = Array.isArray(inputShape) ? inputShape[0] : "any";
       const inner = new Map(bindings);
-      inner.set(expr.as, elem);
+      if (expr.as !== undefined) inner.set(expr.as, elem);
       checkExprContracts(expr.key, rootShape, elem, inner, diagnostics);
       if (expr.direction) {
         checkExprContracts(expr.direction, rootShape, currentShape, bindings, diagnostics);
+      }
+      return;
+    }
+    case "plus": {
+      // ADR-0014 §6: operands proven to be of different kinds can never be added.
+      const kinds = new Set<string>();
+      for (const item of expr.items) {
+        checkExprContracts(item, rootShape, currentShape, bindings, diagnostics);
+        const kind = provenKindOf(inferQuickShape(item, rootShape, currentShape, bindings));
+        if (kind === "unknown") continue;
+        if (kind !== "number" && kind !== "string" && kind !== "array") {
+          throw jqtError(
+            "CONTRACT_ERROR",
+            "validate",
+            expr.errPath,
+            `"+" expects numbers, strings or arrays, but $in proves ${kind}`,
+          );
+        }
+        kinds.add(kind);
+      }
+      if (kinds.size > 1) {
+        throw jqtError(
+          "CONTRACT_ERROR",
+          "validate",
+          expr.errPath,
+          `"+" cannot mix ${[...kinds].join(" and ")}`,
+        );
+      }
+      return;
+    }
+    case "pipe": {
+      checkExprContracts(expr.head, rootShape, currentShape, bindings, diagnostics);
+      let stepShape = inferQuickShape(expr.head, rootShape, currentShape, bindings);
+      for (const step of expr.steps) {
+        checkExprContracts(step, rootShape, stepShape, bindings, diagnostics);
+        stepShape = inferQuickShape(step, rootShape, stepShape, bindings);
       }
       return;
     }

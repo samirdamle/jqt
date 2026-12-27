@@ -17,6 +17,6 @@ This directory records JQT's accepted architectural and language-specification d
 | [ADR-0011](0011-conditional-expressions-and-cases.md) | Conditional Expressions with `?` / `=` / `:` and `$cases` | Accepted | §6.1; supersedes ADR-0003 §2 in part |
 | [ADR-0012](0012-transform-equality-and-spread-symbols.md) | `=` for Transform, `==` for Equality, `...` for Spread | Accepted | §2–§4, §11; supersedes ADR-0002 and ADR-0003 §1 symbols in part |
 | [ADR-0013](0013-logical-and-or-symbols.md) | `&&` and `\|\|` for Logical AND and OR | Accepted | §3.1, §11; supersedes ADR-0003 §1 and ADR-0012 §6 in part |
-| [ADR-0014](0014-shorthand-operators-and-optional-as.md) | Shorthand Operators `+`, `??`, `\|>` and Optional `as` | Proposed | §6, §8; extends ADR-0012 §4 discrimination |
+| [ADR-0014](0014-shorthand-operators-and-optional-as.md) | Shorthand Operators `+`, `??`, `\|>`, Optional `as` and Optional `input` | Accepted | §6, §8; extends ADR-0012 §4 discrimination |
 
 Source interview: [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md).

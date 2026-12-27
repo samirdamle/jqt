@@ -1044,7 +1044,7 @@ function inferExpr(expr: ExprAst, ctx: InferCtx): InferredType {
       const inputType = inferExpr(expr.input, ctx);
       const elem = elemTypeOf(inputType);
       const innerBindings = new Map(ctx.bindings);
-      innerBindings.set(expr.as, elem);
+      if (expr.as !== undefined) innerBindings.set(expr.as, elem);
       const mapped = inferExpr(expr.value, { ...ctx, current: elem, bindings: innerBindings });
       return {
         shape: [mapped.shape],
@@ -1063,7 +1063,7 @@ function inferExpr(expr: ExprAst, ctx: InferCtx): InferredType {
       const elem = elemTypeOf(inputType);
       const initType = inferExpr(expr.initial, ctx);
       const innerBindings = new Map(ctx.bindings);
-      innerBindings.set(expr.as, elem);
+      if (expr.as !== undefined) innerBindings.set(expr.as, elem);
       innerBindings.set(expr.acc, initType);
       const stepType = inferExpr(expr.value, { ...ctx, current: elem, bindings: innerBindings });
       const joined = joinTypes(initType, stepType);
@@ -1085,9 +1085,39 @@ function inferExpr(expr: ExprAst, ctx: InferCtx): InferredType {
       if (expr.name === "$keyBy") return { shape: { "*": elem.shape }, optional: opt };
       return { shape: [elem.shape], optional: opt };
     }
+    case "plus":
+      return inferPlus(expr, ctx);
+    case "pipe": {
+      // Each step is inferred with the previous result as the current item (ADR-0014 §6).
+      let acc = inferExpr(expr.head, ctx);
+      let optional = acc.optional;
+      for (const step of expr.steps) {
+        acc = inferExpr(step, { ...ctx, current: acc });
+        optional = optional || acc.optional;
+      }
+      return { shape: acc.shape, optional };
+    }
     case "call":
       return inferCall(expr, ctx);
   }
+}
+
+/** `+` (ADR-0014 §6): the operands' common kind when proven, otherwise number|string|array. */
+function inferPlus(expr: Extract<ExprAst, { kind: "plus" }>, ctx: InferCtx): InferredType {
+  const types = expr.items.map((item) => inferExpr(item, ctx));
+  const lenient = ctx.mode === "lenient";
+  if (types.every((t) => isProvenShape(t, ["number"]))) {
+    return { shape: "number", optional: false };
+  }
+  if (types.every((t) => isProvenShape(t, ["string"]))) {
+    return { shape: "string", optional: false };
+  }
+  if (types.every(isProvenArray)) {
+    let elem = elemTypeOf(types[0] as InferredType).shape;
+    for (const t of types.slice(1)) elem = joinShapes(elem, elemTypeOf(t).shape);
+    return { shape: [elem], optional: false };
+  }
+  return { shape: joinShapes(joinShapes("number", "string"), ["any"]), optional: lenient };
 }
 
 /**
