@@ -97,7 +97,7 @@ The ordering operators have a symbolic and a named spelling ([ADR-0012](../adr/0
 10. Comparison operator keys outside the allowed set `MUST` raise `INVALID_OPERATOR`.
 11. `$exists` requires a boolean value (`true` or `false`); `$in` requires a JSON array or `@` reference; `~` requires a JSON string or `@` reference. Violations raise `SCHEMA_ERROR` or `TYPE_ERROR`.
 12. Comparison RHS values starting with `@` are parsed as references (field-to-field comparison). Wrap literal strings starting with `@` in `{"$literal": "@..."}` ([ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md)).
-13. `$some`, `$every`, and `$none` take `{"as": <Identifier>, "where": <Query>}` and obey lexical non-shadowing rules (§5).
+13. `$some`, `$every`, and `$none` take `{"as"?: <Identifier>, "where": <Query>}` (`as` optional, ADR-0014 §5) and obey lexical non-shadowing rules (§5).
 14. Error `path` values name an operator key as the author wrote it (for example `$.?.age.>=`).
 15. Full operator evaluation semantics live in `docs/spec/02-operators-and-semantics.md` ([#4](https://github.com/samirdamle/jqt/issues/4)).
 
@@ -254,8 +254,11 @@ CurrentRef     ::= "@"
 PathRef        ::= "@" FirstSegment SubPath?
 
 FirstSegment   ::= UnquotedName | BracketKey | IndexSegment | WildcardSegment
+                 | DescendantSegment
 SubPath        ::= Segment+
 Segment        ::= "." UnquotedName | BracketKey | IndexSegment | WildcardSegment
+                 | DescendantSegment
+DescendantSegment ::= ".." (UnquotedName | BracketKey | IndexSegment | WildcardSegment)
 
 UnquotedName   ::= NameStart NameChar*
 NameStart      ::= [A-Za-z_]
@@ -271,11 +274,11 @@ Identifier     ::= [A-Za-z_] [A-Za-z0-9_]*
 
 Note on `UnquotedName`: in `FirstSegment`, `@` is followed by `UnquotedName` (for example `@first_name` or `@order.id`), `BracketKey` (for example `@["first.name"]`), `IndexSegment` (for example `@[0]` when the current item is an array), or `WildcardSegment` (for example `@[*]` when the current item is an array). In `RootRef`, `@@` may stand alone or be followed by `SubPath` (for example `@@.currency` or `@@["default.currency"]`).
 
-Note on `PathString` inside `...` and bare predicate keys: uses the same segment grammar **without** the leading `@` (`FirstSegment SubPath?`).
+Note on `PathString` inside `...` and bare predicate keys: uses the same segment grammar **without** the leading `@` (`FirstSegment SubPath?`). `DescendantSegment` is allowed in references and in bare predicate keys only, never in spread paths, rename destinations or `$get` paths (rule 8).
 
 ### Normative rules
 1. **Valid JSON escaping in `BracketKey`:** Double-quoted keys inside `[...]` use standard JSON string escaping rules (`\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t`, `\uXXXX`). Malformed escapes `MUST` raise `INVALID_PATH` (`phase: "parse"`).
-2. **Leading/trailing dots and empty segments:** Paths such as `@.`, `@a.`, `@.a`, `@a..b`, and `@[]` `MUST` raise `INVALID_PATH` (`phase: "parse"`).
+2. **Leading/trailing dots and empty segments:** Paths such as `@.`, `@a.`, `@.a`, `@a..`, `@a...b`, and `@[]` `MUST` raise `INVALID_PATH` (`phase: "parse"`). `@a..b` is a descendant segment (rule 8).
 3. **Negative or non-numeric indexes:** Paths such as `@orders[-1]`, `@orders[01]` (leading zero), and `@orders[foo]` `MUST` raise `INVALID_PATH` (`phase: "parse"`).
 4. **Wildcard semantics (`[*]`):**
    - Applying `[*]` to an array produces a JSON array of the selected values in index order.
@@ -285,6 +288,12 @@ Note on `PathString` inside `...` and bare predicate keys: uses the same segment
 5. **Single-element bracket keys with special characters:** Property names containing `.`, `[`, `]`, `"`, `\`, whitespace, leading `@`, or leading `$` `MUST` be referenced with `BracketKey` (for example `@@["user.name"]`, `@["$id"]`).
 6. **Destination paths in `...`:** Destination paths in `...` object maps `MUST` contain only `UnquotedName` and `BracketKey` segments (array indexes and wildcards are forbidden as destination paths and raise `INVALID_PATH`).
 7. **Output keys are not paths:** Output keys in an `ObjectExpr` are literal JSON property names, not paths. Only keys and values inside `...` are parsed as paths.
+8. **Recursive descent (`..`)** ([ADR-0015](../adr/0015-recursive-descent.md)):
+   - `X..name`, `X..["key"]`, `X..[n]` and `X..[*]` visit `X` and every value nested in it in a pre-order, depth-first walk, and collect what the selector picks from each visited value: the named field of each object, element `n` of each array, or every child of each value.
+   - Array elements are visited in index order; object members in **input order**, as presented by the host's JSON parser. Implementations whose parser reorders integer-like keys (for example JavaScript) can therefore differ on such keys; conformance cases avoid them.
+   - The result is an array (`[]` when nothing matches, or when `X` is a scalar or `null`). A `MISSING` `X` gives `MISSING`, as for `[*]`. Segments after the descendant segment apply to each match and flatten, as after `[*]` (rule 4). `..` never raises `TYPE_ERROR`.
+   - Each visited value costs one step (spec `02` §13). The walk `MUST NOT` use host recursion proportional to input depth.
+   - `..` in a spread path or rename destination `MUST` raise `INVALID_PATH` (`phase: "parse"`); in a `$get` path, `INVALID_PATH` (`phase: "eval"`).
 
 ---
 

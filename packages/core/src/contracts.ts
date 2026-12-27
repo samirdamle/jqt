@@ -1,6 +1,8 @@
 import { jqtError } from "./errors.js";
 import type { PathSegment } from "./path.js";
 import {
+  descendShape,
+  flattenNodelist,
   inferOutput,
   type JqtShape,
   type ShapeEnum,
@@ -401,12 +403,39 @@ function resolvePathForCheck(
       curr = Array.isArray(curr) ? curr[0] : "any";
       continue;
     }
+    if (seg.kind === "descendant") {
+      const { matches, open, element } = descendShape(curr, seg.selector);
+      if (reportMissing && seg.selector.kind === "key") {
+        const { key } = seg.selector;
+        const exact = matches.filter((m) => m.exact);
+        if (matches.length === 0 && !open) {
+          diagnostics.push({
+            code: "UNKNOWN_INPUT_PATH",
+            severity: "warning",
+            path: errPath,
+            message: `No field "${key}" is reachable through ".." in $in`,
+          });
+        } else if (exact.length > 1) {
+          // ADR-0015 §5: make accidental matches visible at compile time.
+          diagnostics.push({
+            code: "AMBIGUOUS_DESCENT",
+            severity: "warning",
+            path: errPath,
+            message: `"..${key}" matches ${exact.length} fields in $in: ${exact.map((m) => m.where).join(", ")}`,
+          });
+        }
+      }
+      const rest = segments.slice(i + 1);
+      if (rest.length === 0) return [element];
+      const matched = resolvePathForCheck(element, rest, errPath, diagnostics, reportMissing);
+      return flattenNodelist(matched, rest);
+    }
     // wildcard
     if (Array.isArray(curr)) {
       const rest = segments.slice(i + 1);
       if (rest.length === 0) return curr;
       const item = resolvePathForCheck(curr[0], rest, errPath, diagnostics, reportMissing);
-      return [item];
+      return flattenNodelist(item, rest);
     }
     return "any";
   }

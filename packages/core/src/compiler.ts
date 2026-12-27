@@ -220,6 +220,7 @@ function compileQuery(raw: unknown, scope: ReadonlySet<string>, errPath: string)
     // ADR-0011 §3: a bare key reads the current item; an `@` key keeps its ADR-0001 meaning.
     const parsedPath = parsePath(fieldKey, {
       requireAt: fieldKey.startsWith("@"),
+      allowDescendant: true,
       phase: "parse",
       errorPath: fieldErrPath,
     });
@@ -331,7 +332,12 @@ function compileQuery(raw: unknown, scope: ReadonlySet<string>, errPath: string)
       } else if (typeof rhsRaw === "string" && rhsRaw.startsWith("@")) {
         rhsAst = {
           kind: "ref",
-          path: parsePath(rhsRaw, { requireAt: true, phase: "parse", errorPath: opErrPath }),
+          path: parsePath(rhsRaw, {
+            requireAt: true,
+            allowDescendant: true,
+            phase: "parse",
+            errorPath: opErrPath,
+          }),
         };
       } else {
         const litVal = compileLiteralValue(rhsRaw, opErrPath);
@@ -476,7 +482,12 @@ function compileExpr(
     if (raw.startsWith("@")) {
       return {
         kind: "ref",
-        path: parsePath(raw, { requireAt: true, phase: "parse", errorPath: errPath }),
+        path: parsePath(raw, {
+          requireAt: true,
+          allowDescendant: true,
+          phase: "parse",
+          errorPath: errPath,
+        }),
         errPath,
       };
     }

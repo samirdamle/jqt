@@ -134,6 +134,19 @@ Inside the `$map`, `?` and `...` act on each order, and orders that don't match 
 - `??` returns the first value that is neither missing nor `null`; `false`, `0` and `""` count as values.
 - `|>` passes each result to the next step as `@`. Loops take `@` as their `input` when it is omitted, and `as` is only needed when an inner loop refers to an outer element.
 
+## Search at Any Depth
+
+`..` finds a field at any depth and returns every match as a list, in the order the input lists them:
+
+| Query | Result |
+|---|---|
+| `{ "=": "@store..price" }` | Every `price` under `store` |
+| `{ "=": { "$sum": "@store..price" } }` | Their total |
+| `{ "=": "@..[0]" }` | The first element of every array |
+| `{ "=": "@store..[*]" }` | Every value under `store` |
+
+Start from the narrowest path you know (`@store..price`, not `@..price`), so unrelated fields with the same name aren't picked up. With an input shape, the compiler warns when a `..` name can match more than one field.
+
 ## How JQT Compares
 
 | Dimension | JQT | `jq` | JSONPath (RFC 9535) | GraphQL |
@@ -193,8 +206,8 @@ Exit codes: `0` success/match, `1` noMatch (single-document mode), `2` structure
 
 - **Language spec:** [`docs/spec/01-grammar-and-paths.md`](docs/spec/01-grammar-and-paths.md) · [`02-operators-and-semantics.md`](docs/spec/02-operators-and-semantics.md) · [`03-stdlib-v1.md`](docs/spec/03-stdlib-v1.md) · [`04-pack-stats-v1.md`](docs/spec/04-pack-stats-v1.md)
 - **Machine-readable assets:** [`jqt-v1.schema.json`](docs/spec/jqt-v1.schema.json) · [`stdlib-v1.json`](docs/spec/stdlib-v1.json) · [`pack-stats-v1.json`](docs/spec/pack-stats-v1.json)
-- **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`–`ADR-0014`)
-- **Language-agnostic conformance suite:** [`conformance/README.md`](conformance/README.md) (133 deterministic cases, including the opt-in `$stats` pack)
+- **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`–`ADR-0015`)
+- **Language-agnostic conformance suite:** [`conformance/README.md`](conformance/README.md) (153 deterministic cases, including the opt-in `$stats` pack)
 - **Security model:** [`SECURITY.md`](SECURITY.md)
 
 ## License

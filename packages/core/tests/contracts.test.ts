@@ -641,4 +641,28 @@ describe("additional contract coverage (queries, projections, arrays, JSON Schem
       ["UNKNOWN_INPUT_PATH", "$.=.b.$filter.where.nope"],
     ]);
   });
+
+  it("warns about unknown and ambiguous .. names (ADR-0015)", () => {
+    const inShape: JqtShape = {
+      store: { books: [{ price: "number" }], bike: { price: "number" } },
+      fees: { price: "number" },
+    };
+    const warnings = (doc: unknown) =>
+      compile(doc, { in: inShape }).diagnostics.map((d) => [d.code, d.path]);
+    expect(
+      warnings({
+        "=": {
+          a: "@..price",
+          b: "@store.bike..price",
+          c: "@..ghost",
+          d: { $sum: "@store.books..price" },
+        },
+        // The starting value counts: fees..price finds fees.price, so no warning.
+        "?": { "fees..price": { $exists: true } },
+      }),
+    ).toEqual([
+      ["AMBIGUOUS_DESCENT", "$.=.a"],
+      ["UNKNOWN_INPUT_PATH", "$.=.c"],
+    ]);
+  });
 });

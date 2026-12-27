@@ -910,3 +910,29 @@ describe("inferOutput for +, ??, |> and loops without as (ADR-0014)", () => {
     ).toBe("number");
   });
 });
+
+describe("inferOutput for .. descendant paths (ADR-0015)", () => {
+  const input = {
+    store: { books: [{ title: "string", price: "number" }], bike: { price: "number" } },
+    tags: ["string"],
+    "meta?": { "*": "string" },
+  } satisfies JqtShape;
+  const infer = (doc: unknown): JqtShape => inferOutput(compile(doc), input);
+
+  it("joins every reachable match into an array", () => {
+    expect(infer({ "=": "@store..price" })).toEqual(["number"]);
+    expect(infer({ "=": "@store..books[*].title" })).toEqual(["string"]);
+    expect(infer({ "=": "@store..[0]" })).toEqual([{ title: "string", price: "number" }]);
+    // Nested nodelists flatten, as at runtime (spec 01 §4 rule 4).
+    expect(
+      inferOutput(compile({ "=": "@rows[*].cells[*].v" }), {
+        rows: [{ cells: [{ v: "number" }] }],
+      }),
+    ).toEqual(["number"]);
+  });
+
+  it("falls back to any for open shapes and unknown names", () => {
+    expect(infer({ "=": "@..price" })).toEqual(["any"]);
+    expect(infer({ "=": "@store..nope" })).toEqual(["any"]);
+  });
+});

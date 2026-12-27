@@ -1,0 +1,836 @@
+{
+  "suite": "10-recursive-descent",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "descent-name-anywhere",
+      "title": "Find a field at any depth",
+      "description": "..price collects every price field in input order, including unrelated ones",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1, §2, §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": "@..price"
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          10,
+          8,
+          20,
+          5
+        ]
+      }
+    },
+    {
+      "id": "descent-scoped",
+      "title": "Search under one field",
+      "description": "Starting from @store avoids the shipping fee",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1, §6",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": "@store..price"
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          10,
+          8,
+          20
+        ]
+      }
+    },
+    {
+      "id": "descent-then-path",
+      "title": "Continue a path after ..",
+      "description": "Segments after .. apply to each match and flatten",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §2 rule 5",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@store..books[*].title"
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          "Dune",
+          "Emma"
+        ]
+      }
+    },
+    {
+      "id": "descent-from-root-in-loop",
+      "title": "Search the root inside a loop",
+      "description": "@@.. searches the root document from any scope",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1 rule 3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$map": {
+            "input": "@store.books",
+            "value": {
+              "title": "@title",
+              "allTitles": "@@..title"
+            }
+          }
+        }
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          {
+            "title": "Dune",
+            "allTitles": [
+              "Dune",
+              "Emma"
+            ]
+          },
+          {
+            "title": "Emma",
+            "allTitles": [
+              "Dune",
+              "Emma"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "descent-includes-start-and-nested",
+      "title": "Include the start value and nested matches",
+      "description": "The starting value's own field counts, and an outer match comes before the matches inside it",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §2 rules 1–2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@..name"
+      },
+      "input": {
+        "name": "root",
+        "child": {
+          "name": {
+            "name": "inner"
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          "root",
+          {
+            "name": "inner"
+          },
+          "inner"
+        ]
+      }
+    },
+    {
+      "id": "descent-arrays-walked",
+      "title": "Search through arrays",
+      "description": "Arrays are walked through; only objects have fields",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §2 rule 3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@..id"
+      },
+      "input": {
+        "items": [
+          [
+            {
+              "id": 1
+            }
+          ],
+          {
+            "id": 2,
+            "tags": [
+              "id"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "id": "descent-no-match-empty",
+      "title": "Return an empty list when nothing matches",
+      "description": "The result is [] when no field matches",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §2 rule 4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "found": "@..nope"
+        }
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "found": []
+        }
+      }
+    },
+    {
+      "id": "descent-missing-start",
+      "title": "Omit a search from a missing field",
+      "description": "A MISSING starting value gives MISSING, as [*] does",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §2 rule 4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": 1,
+          "x": "@nothing..price"
+        }
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "r": 1
+        }
+      }
+    },
+    {
+      "id": "descent-scalar-start",
+      "title": "Search a scalar",
+      "description": "A scalar starting value gives []",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §2 rule 4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@store.bike.color..price"
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": []
+      }
+    },
+    {
+      "id": "descent-quoted-key",
+      "title": "Search for a key with special characters",
+      "description": "..[\"key\"] matches fields whose name needs quoting",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@..[\"unit.price\"]"
+      },
+      "input": {
+        "a": {
+          "unit.price": 3
+        },
+        "b": [
+          {
+            "unit.price": 4
+          }
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "id": "descent-index",
+      "title": "Pick an element by position at any depth",
+      "description": "..[0] takes element 0 of every array, in walk order",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@..[0]"
+      },
+      "input": {
+        "rows": [
+          [
+            1,
+            2
+          ],
+          [
+            3
+          ]
+        ],
+        "tags": [
+          "x"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          [
+            1,
+            2
+          ],
+          1,
+          3,
+          "x"
+        ]
+      }
+    },
+    {
+      "id": "descent-wildcard",
+      "title": "List every value at any depth",
+      "description": "..[*] lists the children of each visited value: all descendants, grouped per parent",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1, §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": "@..[*]"
+      },
+      "input": {
+        "a": {
+          "b": 1
+        },
+        "c": [
+          2,
+          3
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          {
+            "b": 1
+          },
+          [
+            2,
+            3
+          ],
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "descent-in-predicate",
+      "title": "Test any field at any depth",
+      "description": "A bare predicate key may use ..; the result is a list for $some",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1 rule 3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "..price": {
+            "$some": {
+              "where": {
+                "@": {
+                  ">": 15
+                }
+              }
+            }
+          }
+        },
+        "=": "has an item over 15"
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": "has an item over 15"
+      }
+    },
+    {
+      "id": "descent-with-sum",
+      "title": "Add up prices at any depth",
+      "description": "The list from .. feeds functions like $sum",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$sum": "@store..price"
+        }
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": 38
+      }
+    },
+    {
+      "id": "descent-in-pipeline",
+      "title": "Search inside a pipeline step",
+      "description": ".. reads from the step's current item",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1; ADR-0014 §4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "|>": [
+            "@store.books",
+            "@..title"
+          ]
+        }
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "match",
+        "output": [
+          "Dune",
+          "Emma"
+        ]
+      }
+    },
+    {
+      "id": "descent-batch",
+      "title": "Search each record in a batch",
+      "description": ".. applies to each document independently",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §2",
+      "mode": "strict",
+      "execution": "batch",
+      "query": {
+        "=": "@..sku"
+      },
+      "input": [
+        {
+          "order": {
+            "lines": [
+              {
+                "sku": "A"
+              },
+              {
+                "sku": "B"
+              }
+            ]
+          }
+        },
+        {
+          "sku": "C"
+        }
+      ],
+      "expected": {
+        "kind": "match",
+        "output": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "C"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "descent-three-dots-error",
+      "title": "Reject three dots in a path",
+      "description": "'...' is not a path; a name must follow '..'",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1 rule 5",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@store...price"
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_PATH",
+        "phase": "parse"
+      }
+    },
+    {
+      "id": "descent-trailing-error",
+      "title": "Reject a path ending in ..",
+      "description": "A name or bracket must follow '..'",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@store.."
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_PATH",
+        "phase": "parse"
+      }
+    },
+    {
+      "id": "descent-in-spread-error",
+      "title": "Reject .. in a spread path",
+      "description": "Spread paths address a fixed location, so .. is not allowed",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1 rule 4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "...": [
+            "..price"
+          ]
+        }
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_PATH",
+        "phase": "parse"
+      }
+    },
+    {
+      "id": "descent-negative-index-error",
+      "title": "Reject a negative index after ..",
+      "description": "Indexes after .. follow the normal index rules",
+      "category": "recursive-descent",
+      "specRef": "ADR-0015 §1; spec 01 §4 rule 3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": "@..[-1]"
+      },
+      "input": {
+        "store": {
+          "books": [
+            {
+              "title": "Dune",
+              "price": 10
+            },
+            {
+              "title": "Emma",
+              "price": 8
+            }
+          ],
+          "bike": {
+            "color": "red",
+            "price": 20
+          }
+        },
+        "fees": {
+          "shipping": {
+            "price": 5
+          }
+        }
+      },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_PATH",
+        "phase": "parse"
+      }
+    }
+  ]
+}

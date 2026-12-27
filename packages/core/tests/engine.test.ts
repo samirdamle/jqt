@@ -718,3 +718,24 @@ describe("shorthand operators and optional loop arguments (ADR-0014)", () => {
     ).toMatchObject({ output: [[1], [2, 3]] });
   });
 });
+
+describe("recursive descent (ADR-0015)", () => {
+  it("counts every visited value against maxSteps", () => {
+    const deep = { items: Array.from({ length: 500 }, (_, i) => ({ id: i, tags: ["a", "b"] })) };
+    const ids = evaluate(compile({ "=": "@..id" }), deep);
+    expect(ids).toMatchObject({ kind: "match" });
+    expect((ids as { output: unknown[] }).output).toHaveLength(500);
+    expectJqtError(
+      () => evaluate(compile({ "=": "@..id" }, { budgets: { maxSteps: 200 } }), deep),
+      "BUDGET_EXCEEDED",
+      "eval",
+    );
+  });
+
+  it("walks deep input without recursion", () => {
+    let nested: Record<string, unknown> = { v: 1 };
+    for (let i = 0; i < 3_000; i++) nested = { n: nested };
+    const result = evaluate(compile({ "=": "@..v" }, { budgets: { maxSteps: 1_000_000 } }), nested);
+    expect(result).toMatchObject({ output: [1] });
+  });
+});

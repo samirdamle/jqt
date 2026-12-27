@@ -1,6 +1,6 @@
 # ADR-0015: Recursive Descent (`..`) in Reference Paths
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Related ADRs:** [ADR-0001](0001-references-scoping-and-path-grammar.md), [ADR-0004](0004-missing-values-type-coercion-and-errors.md), [ADR-0008](0008-spec-v1-hardening-and-api-contract.md), [ADR-0010](0010-typed-contracts-and-shapes.md), [ADR-0011](0011-conditional-expressions-and-cases.md), [ADR-0014](0014-shorthand-operators-and-optional-as.md)
 
@@ -10,7 +10,7 @@ JQT paths follow a subset of RFC 9535 (JSONPath): names, quoted keys, indexes an
 
 ADR-0014 deferred `..` because three things need a decision first:
 
-1. **Result order.** RFC 9535 leaves the order of object members unspecified. JQT promises the same output in every implementation, and the conformance suite makes no assumptions about key order.
+1. **Result order.** RFC 9535 leaves the order of object members unspecified, and JSON parsers in different languages do not all keep file order. The conformance suite makes no assumptions about key order.
 2. **Cost.** `..` walks the whole subtree, so the step budget must count that walk.
 3. **Accidental matches.** `..price` also finds fields that share the name in unrelated parts of the document.
 
@@ -30,12 +30,12 @@ Here `@..price` would return the three product prices and also the shipping fee.
 
 ### 1. Syntax
 
-A **descendant segment** is `..` followed by a name or a quoted key:
+A **descendant segment** is `..` followed by a name, a quoted key, an index or a wildcard:
 
 ```ebnf
 Segment        ::= "." UnquotedName | BracketKey | IndexSegment | WildcardSegment
                  | DescendantSegment
-DescendantSegment ::= ".." UnquotedName | ".." BracketKey
+DescendantSegment ::= ".." UnquotedName | ".." BracketKey | ".." IndexSegment | ".." WildcardSegment
 ```
 
 | Path | Meaning |
@@ -45,32 +45,38 @@ DescendantSegment ::= ".." UnquotedName | ".." BracketKey
 | `@@..id` | Every `id` anywhere in the root document |
 | `@..["unit.price"]` | Every field named `unit.price` |
 | `@store..books[*].title` | The titles of every `books` array under `store` |
+| `@..[0]` | Element 0 of every array at any depth |
+| `@store..[*]` | Every value at any depth under `store` |
 
 1. `..` may appear anywhere a segment may, including first (`@..price`) and more than once (`@..order..sku`).
-2. `..[*]` (every descendant value) and `..[n]` are **not** part of this decision. They are the most expensive and least targeted forms, and can be added later.
+2. `..[*]` and `..[n]` follow RFC 9535. `X..[n]` takes element `n` of every array visited. `X..[*]` takes every child of every visited value, so it lists every value nested in `X`: the children of `X` first, then the children of its first child, and so on (§3). `n` follows the index rules of spec `01` §4: no negative indexes or leading zeros. `..*` without brackets is not accepted, because JQT spells the wildcard `[*]`.
 3. `..` is valid in references (`@`, `@@`, `@alias`) in expressions and in bare and `@` predicate keys (`"..price"`, `"@store..price"`).
-4. `..` is **not** valid in `PathString`s that address a fixed location: spread paths in `"..."`, their rename destinations, and `$get`'s `path`. These raise `INVALID_PATH` (`phase: "parse"`).
-5. `...` (three dots) is never parsed as a path; it stays the spread key (ADR-0012). Four or more consecutive dots raise `INVALID_PATH`.
+4. `..` is **not** valid in `PathString`s that address a fixed location: spread paths in `"..."` and their rename destinations (`INVALID_PATH`, `phase: "parse"`), and `$get`'s `path` (`INVALID_PATH`, `phase: "eval"`).
+5. Three or more consecutive dots in a path (`@a...b`), and a path ending in `..`, raise `INVALID_PATH`. The `"..."` spread key in object literals is not a path and is unaffected (ADR-0012).
 
 ### 2. What it selects
 
-`X..name` visits `X` and every value nested inside it, and collects the `name` field of each visited object that has one. This is RFC 9535's descendant segment.
+`X..name` visits `X` and every value nested inside it, and collects the `name` field of each visited object that has one. `..["key"]`, `..[n]` and `..[*]` work the same way with their selector. This is RFC 9535's descendant segment.
 
 1. **The starting value counts:** `@..price` includes the current item's own `price`.
 2. **Matches can nest:** in `{"a": {"a": 1}}`, `@..a` returns `[{"a": 1}, 1]`. An outer match comes before the matches inside it.
 3. **Only objects have fields:** arrays are walked through but never matched by name. Scalars and `null` end the walk on that branch.
-4. **The result is always an array**, like `[*]`: `[]` when nothing matches, never `MISSING`. A missing or scalar starting value also gives `[]`. `..` never raises `TYPE_ERROR`.
+4. **The result is an array**, like `[*]`: `[]` when nothing matches, including when the starting value is a scalar or `null`. As with `[*]`, a `MISSING` starting value (for example `@nothing..price`) gives `MISSING`, so an output key is omitted. `..` never raises `TYPE_ERROR`.
 5. **Segments after `..name` apply to each match and flatten**, as after `[*]` (spec `01` §4 rule 4): `@..book.title` drops books without a `title`.
 
-### 3. Deterministic order
+### 3. Order: input order, as in jq
 
-Matches are returned in a fixed **pre-order, depth-first** walk:
+Matches are returned in a **pre-order, depth-first** walk:
 
 1. Visit a value, then its children.
 2. Array elements are visited in index order.
-3. **Object members are visited in ascending key order by Unicode code point**, not in the order the input happened to list them.
+3. **Object members are visited in input order**: the order in which the host's JSON parser presents them, as jq does.
 
-Sorting keys is what makes the order identical in every implementation. JSON parsers do not agree on member order: JavaScript, for example, moves integer-like keys such as `"10"` and `"2"` to the front of an object. With the example input above, `@..price` returns `[5, 20, 10, 8]`: `fees` sorts before `store`, and `bike` before `books`.
+With the example input above, `@..price` returns `[10, 8, 20, 5]`: the books, then the bike, then the shipping fee, as they appear in the file.
+
+**Portability caveat:** input order is fixed for a given implementation and input, but JSON parsers do not all present members in file order. JavaScript, for example, moves integer-like keys such as `"10"` and `"2"` to the front of an object, ascending. Results from `..` can therefore differ between implementations for objects with integer-like keys. The spec states this caveat, and conformance cases for `..` avoid integer-like keys so that they hold in every implementation.
+
+An option to visit keys in sorted (code point) order, which would be identical everywhere, is deferred to a later decision.
 
 ### 4. Cost
 
@@ -81,20 +87,23 @@ Sorting keys is what makes the order identical in every implementation. JSON par
 
 1. With an input shape, `X..name` infers an array of the join of every `name` field reachable in the shape of `X`, for example `["number"]`.
 2. If no reachable object shape declares `name` and none is open (`"*"` or `any`), the compiler emits an `UNKNOWN_INPUT_PATH` warning, as for an unknown plain path.
-3. If more than one reachable field is named `name`, the compiler emits a new **`AMBIGUOUS_DESCENT`** warning listing their paths, so accidental matches like the shipping fee are visible at compile time. Warnings never block evaluation.
+3. `..[n]` and `..[*]` infer an array of the join of every reachable array element, or of every reachable value, respectively. Open shapes make the element `any`.
+4. If more than one reachable field is named `name`, the compiler emits a new **`AMBIGUOUS_DESCENT`** warning listing their paths, so accidental matches like the shipping fee are visible at compile time. Warnings never block evaluation.
 
 ### 6. Guidance
 
 The spec and README recommend starting the search from the narrowest known path (`@store..price`, not `@..price`) and using `..` when the depth genuinely varies, such as nested categories or trees. When the structure is known, a plain path is faster and cannot match by accident.
 
-## Open Questions for the Reviewer
+## Questions Resolved in Review
 
-1. **Order (§3):** sorted keys are deterministic everywhere but differ from what jq and most JSONPath tools return, which is input order. Is sorted order acceptable, or should JQT use input order and accept that implementations may disagree on objects with integer-like keys?
-2. **Scope (§1 rule 2):** is leaving out `..[*]` and `..[n]` right for now?
+1. **Order (§3):** input order is the default, as in jq. A sorted-order option is deferred.
+2. **Scope (§1 rule 2):** `..[*]` and `..[n]` are included, with RFC 9535 semantics.
+
+
 
 ## Alternatives Considered
 
-- **Input order (as jq does):** Familiar, but not portable: the same document can give different orders in JavaScript, Python and Go. Rejected for JQT's determinism guarantee, pending question 1.
+- **Sorted key order by default:** Identical in every implementation, but differs from jq and from the order users see in their file. Not chosen as the default; a sorted-order option is deferred to a later decision.
 - **A `$descendants` function** (`{"$descendants": {"input": "@store", "key": "price"}}`): No new path syntax, but much longer than `@store..price`, and it does not compose with following segments such as `.title`.
 - **A `maxDepth` argument on `..`:** Not needed for safety, because the step budget already bounds the walk, and it adds syntax.
 - **JSONata's `**`:** `..` is the RFC 9535 and jq spelling, and JQT paths already follow RFC 9535.
@@ -103,10 +112,10 @@ The spec and README recommend starting the search from the narrowest known path 
 
 - **Positive:**
   - Variable-depth data (trees, nested categories, configuration) can be queried in one path.
-  - The result order is identical in every implementation.
+  - The result order matches the input file and jq.
   - The budget, the type checker and the new warning make cost and accidental matches visible.
 - **Negative / tradeoffs:**
-  - Sorted order can surprise users who expect input order.
+  - Implementations can disagree on the order for objects with integer-like keys (§3 caveat).
   - `..` is easy to over-use on large documents.
   - The path grammar becomes more complex, and spread and `$get` paths accept less than references do.
 - **Follow-up, kept in sync per the change checklist:**

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/samirdamle/jqt/blob/main/docs/spec/jqt-v1.schema.json",
   "title": "JQT v1 Query Document",
-  "description": "Structural JSON Schema (Draft 2020-12) for JQT v1 query and transformation documents (ADR-0011 to ADR-0014 syntax). Static rules requiring cross-field analysis (no shadowing, no intra-'...' collisions, a $cases default only in last position, valid JSON string escapes inside bracket keys) are enforced by the validator per docs/spec/01-grammar-and-paths.md.",
+  "description": "Structural JSON Schema (Draft 2020-12) for JQT v1 query and transformation documents (ADR-0011 to ADR-0015 syntax). Static rules requiring cross-field analysis (no shadowing, no intra-'...' collisions, a $cases default only in last position, valid JSON string escapes inside bracket keys) are enforced by the validator per docs/spec/01-grammar-and-paths.md.",
   "type": "object",
   "properties": {
     "$version": { "const": "1.0" },
@@ -40,6 +40,13 @@
       "pattern": "^([A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\])(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\])*$",
       "not": { "pattern": "(^|\\.|\\[\"|\\[)(__proto__|constructor|prototype)($|\\.|\"\\]|\\[)" }
     },
+    "PredicatePathString": {
+      "description": "A bare predicate key: a PathString that may also contain '..' descendant segments, including first (ADR-0015).",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^([A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\]|\\.\\.(?:[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\]))(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\]|\\.\\.(?:[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\]))*$",
+      "not": { "pattern": "(^|\\.|\\[\"|\\[)(__proto__|constructor|prototype)($|\\.|\"\\]|\\[)" }
+    },
     "DestinationPathString": {
       "type": "string",
       "minLength": 1,
@@ -48,8 +55,9 @@
     },
     "ReferenceString": {
       "type": "string",
-      "pattern": "^@(@(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\])*|([A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\])(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\])*)?$",
-      "not": { "pattern": "(^@@?\\.?|\\.|\\[\"|\\[)(__proto__|constructor|prototype)($|\\.|\"\\]|\\[)" }
+      "pattern": "^@(@(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\]|\\.\\.(?:[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\]))*|([A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\]|\\.\\.(?:[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\]))(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\]|\\.\\.(?:[A-Za-z_][A-Za-z0-9_-]*|\\[\"(?:[^\"\\\\]|\\\\.)*\"\\]|\\[(?:0|[1-9][0-9]*|\\*)\\]))*)?$",
+      "not": { "pattern": "(^@@?\\.?|\\.|\\[\"|\\[)(__proto__|constructor|prototype)($|\\.|\"\\]|\\[)" },
+      "description": "A reference: '@', '@@' or a path after '@'. '..' descendant segments (ADR-0015) are allowed."
     },
     "Query": {
       "description": "Every predicate: top-level '?', a conditional or $cases '?', and loop 'where' clauses. A bare path key reads the current item; an '@' key is a reference (ADR-0011 §3).",
@@ -93,7 +101,7 @@
             "allOf": [
               {
                 "anyOf": [
-                  { "$ref": "#/$defs/PathString" },
+                  { "$ref": "#/$defs/PredicatePathString" },
                   { "$ref": "#/$defs/ReferenceString" }
                 ]
               },

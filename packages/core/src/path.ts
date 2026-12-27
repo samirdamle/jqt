@@ -11,10 +11,22 @@ import {
   type RuntimeValue,
 } from "./values.js";
 
-export type PathSegment =
+/** What a single segment selects from one value. */
+export type PathSelector =
   | { readonly kind: "key"; readonly key: string }
   | { readonly kind: "index"; readonly index: number }
   | { readonly kind: "wildcard" };
+
+/**
+ * `..name`, `..["key"]`, `..[n]` or `..[*]` (ADR-0015): the selector applied to the starting
+ * value and every value nested inside it.
+ */
+export type DescendantSegment = {
+  readonly kind: "descendant";
+  readonly selector: PathSelector;
+};
+
+export type PathSegment = PathSelector | DescendantSegment;
 
 export interface ParsedPath {
   readonly raw: string;
@@ -36,6 +48,8 @@ export function parsePath(
   options: {
     readonly requireAt: boolean;
     readonly destinationOnly?: boolean;
+    /** Accept `..` descendant segments (references and predicate keys only, ADR-0015 §1). */
+    readonly allowDescendant?: boolean;
     readonly phase?: ErrorPhase;
     readonly errorPath?: string;
   },
@@ -76,6 +90,22 @@ export function parsePath(
 
   while (pos < raw.length) {
     const ch = raw[pos] as string;
+    if (ch === "." && raw[pos + 1] === ".") {
+      if (!options.allowDescendant) {
+        throw jqtError(
+          "INVALID_PATH",
+          phase,
+          errPath,
+          `".." is only allowed in references and predicate keys: "${raw}"`,
+        );
+      }
+      pos += 2;
+      const { selector, nextPos } = readDescendantSelector(raw, pos, phase, errPath);
+      segments.push({ kind: "descendant", selector });
+      pos = nextPos;
+      isFirst = false;
+      continue;
+    }
     if (ch === ".") {
       if (isFirst) {
         throw jqtError("INVALID_PATH", phase, errPath, `Unexpected leading dot in path: "${raw}"`);
@@ -178,6 +208,79 @@ export function parsePath(
   return options.requireAt ? { raw, root, segments } : { raw, root, segments, bare: true };
 }
 
+/** Reads what follows `..`: a name, `["key"]`, `[n]` or `[*]`. */
+function readDescendantSelector(
+  raw: string,
+  start: number,
+  phase: ErrorPhase,
+  errPath: string,
+): { selector: PathSelector; nextPos: number } {
+  if (raw[start] !== "[") {
+    if (raw[start] === undefined || raw[start] === ".") {
+      throw jqtError("INVALID_PATH", phase, errPath, `Expected a name after "..": "${raw}"`);
+    }
+    const { name, nextPos } = readUnquotedName(raw, start, phase, errPath);
+    assertSafeKey(name, "validate", errPath);
+    return { selector: { kind: "key", key: name }, nextPos };
+  }
+  // Reuse the bracket grammar by parsing the bracket alone as a path.
+  let end = start + 1;
+  if (raw[end] === '"') {
+    end = readQuotedKey(raw, end, phase, errPath).nextPos;
+  } else {
+    while (end < raw.length && raw[end] !== "]") end += 1;
+  }
+  if (raw[end] !== "]") {
+    throw jqtError("INVALID_PATH", phase, errPath, `Unclosed "[" in path: "${raw}"`);
+  }
+  const bracket = raw.slice(start, end + 1);
+  const parsed = parsePath(bracket, { requireAt: false, phase, errorPath: errPath });
+  const selector = parsed.segments[0];
+  if (parsed.segments.length !== 1 || selector === undefined || selector.kind === "descendant") {
+    throw jqtError("INVALID_PATH", phase, errPath, `Invalid segment after "..": "${raw}"`);
+  }
+  return { selector, nextPos: end + 1 };
+}
+
+/**
+ * Walks `start` and everything nested in it in pre-order (input key order, ADR-0015 §3) and
+ * collects what `selector` picks from each visited value. Each visited value costs one step.
+ */
+function selectDescendants(
+  start: JsonValue,
+  selector: PathSelector,
+  budget: BudgetTracker,
+  errPath: string,
+): JsonValue[] {
+  const out: JsonValue[] = [];
+  const stack: JsonValue[] = [start];
+  while (stack.length > 0) {
+    const node = stack.pop() as JsonValue;
+    budget.step(errPath);
+    let children: JsonValue[];
+    if (Array.isArray(node)) {
+      children = node;
+      if (selector.kind === "index" && selector.index < node.length) {
+        out.push(node[selector.index] as JsonValue);
+      }
+    } else if (isPlainObject(node)) {
+      children = Object.keys(node).map((k) => node[k] as JsonValue);
+      if (selector.kind === "key" && hasOwn(node, selector.key)) {
+        out.push(node[selector.key] as JsonValue);
+      }
+    } else {
+      continue;
+    }
+    if (selector.kind === "wildcard") {
+      for (const child of children) out.push(child);
+    }
+    for (let i = children.length - 1; i >= 0; i--) {
+      stack.push(children[i] as JsonValue);
+    }
+  }
+  return out;
+}
+
 function readUnquotedName(
   raw: string,
   start: number,
@@ -264,6 +367,11 @@ export function evalSegments(
       }
       continue;
     }
+    if (seg.kind === "descendant") {
+      // ADR-0015 §2: always an array; later segments apply to each match and flatten.
+      const matches = selectDescendants(current, seg.selector, budget, errPath);
+      return applyToEach(matches, segments.slice(i + 1), mode, budget, errPath);
+    }
     // Wildcard flattens one level per wildcard (RFC 9535 nodelist semantics).
     if (!Array.isArray(current)) {
       if (mode === "lenient") {
@@ -271,31 +379,41 @@ export function evalSegments(
       }
       throw jqtError("TYPE_ERROR", "eval", errPath, `Wildcard "[*]" requires an array value`);
     }
-    const rest = segments.slice(i + 1);
-    const results: JsonValue[] = [];
-    for (let j = 0; j < current.length; j++) {
-      budget.step(errPath);
-      const item = current[j] as JsonValue;
-      const resolved = evalSegments(item, rest, mode, budget, errPath);
-      if (resolved === MISSING) {
-        continue;
-      }
-      if (hasWildcard(rest) && Array.isArray(resolved)) {
-        for (const inner of resolved) {
-          results.push(inner);
-        }
-      } else {
-        results.push(resolved);
-      }
-    }
-    return results;
+    return applyToEach(current, segments.slice(i + 1), mode, budget, errPath);
   }
 
   return current;
 }
 
-function hasWildcard(segments: readonly PathSegment[]): boolean {
-  return segments.some((s) => s.kind === "wildcard");
+/** Applies `rest` to each item, dropping MISSING and flattening nested nodelists. */
+function applyToEach(
+  items: readonly JsonValue[],
+  rest: readonly PathSegment[],
+  mode: Mode,
+  budget: BudgetTracker,
+  errPath: string,
+): JsonValue[] {
+  const flatten = hasNodelist(rest);
+  const results: JsonValue[] = [];
+  for (const item of items) {
+    budget.step(errPath);
+    const resolved = evalSegments(item, rest, mode, budget, errPath);
+    if (resolved === MISSING) {
+      continue;
+    }
+    if (flatten && Array.isArray(resolved)) {
+      for (const inner of resolved) {
+        results.push(inner);
+      }
+    } else {
+      results.push(resolved);
+    }
+  }
+  return results;
+}
+
+function hasNodelist(segments: readonly PathSegment[]): boolean {
+  return segments.some((s) => s.kind === "wildcard" || s.kind === "descendant");
 }
 
 export function setDestination(
