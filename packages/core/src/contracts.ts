@@ -1,3 +1,4 @@
+import { type ArgKind, type BuiltinDef, DEFINED_BUILTINS } from "./builtins/index.js";
 import { jqtError } from "./errors.js";
 import type { PathSegment } from "./path.js";
 import {
@@ -58,7 +59,7 @@ const ARITHMETIC_ARRAY_FNS = new Set(["$add", "$subtract", "$multiply", "$divide
 const ARITHMETIC_SCALAR_FNS = new Set(["$abs", "$number"]);
 const STRING_ARRAY_FNS = new Set(["$concat"]);
 const STRING_SCALAR_FNS = new Set(["$uppercase", "$lowercase"]);
-const STRING_VALUE_OBJ_FNS = new Set(["$mask", "$substring", "$replace"]);
+const STRING_VALUE_OBJ_FNS = new Set(["$mask", "$substring"]);
 const ARRAY_ARG_FNS = new Set(["$sum", "$mean", "$uniq", "$compact"]);
 const ARRAY_INPUT_OBJ_FNS = new Set(["$flatten", "$chunk"]);
 
@@ -466,18 +467,37 @@ function provenKindOf(
 
 function assertCompatibleArg(
   shape: JqtShape,
-  expected: "number" | "string" | "array",
+  expected: ArgKind,
   fnName: string,
   errPath: string,
 ): void {
   const actual = provenKindOf(shape);
   if (actual === "unknown" || actual === expected) return;
+  if (expected === "instant" && (actual === "string" || actual === "number")) return;
+  const label = expected === "instant" ? "a date string or epoch milliseconds" : expected;
   throw jqtError(
     "CONTRACT_ERROR",
     "validate",
     errPath,
-    `${fnName} expects ${expected}, but $in proves ${actual}`,
+    `${fnName} expects ${label}, but $in proves ${actual}`,
   );
+}
+
+/** Checks a defined built-in's arguments against its declared kinds (ADR-0016 §7). */
+function checkDefinedArgs(
+  def: BuiltinDef,
+  arg: ExprAst,
+  shapeOf: (e: ExprAst) => JqtShape,
+  errPath: string,
+): void {
+  if (def.params.form === "scalar") {
+    assertCompatibleArg(shapeOf(arg), def.params.kind, def.name, errPath);
+    return;
+  }
+  for (const [key, kind] of Object.entries(def.params.kinds)) {
+    const field = getObjArg(arg, key);
+    if (field) assertCompatibleArg(shapeOf(field), kind, `${def.name}.${key}`, errPath);
+  }
 }
 
 function checkQueryPaths(
@@ -734,7 +754,15 @@ function checkExprContracts(
     case "call": {
       checkExprContracts(expr.arg, rootShape, currentShape, bindings, diagnostics);
       const { name, arg, errPath } = expr;
-      if (ARITHMETIC_ARRAY_FNS.has(name) && arg.kind === "array") {
+      const def = DEFINED_BUILTINS.get(name);
+      if (def) {
+        checkDefinedArgs(
+          def,
+          arg,
+          (e) => inferQuickShape(e, rootShape, currentShape, bindings),
+          errPath,
+        );
+      } else if (ARITHMETIC_ARRAY_FNS.has(name) && arg.kind === "array") {
         for (const item of arg.items) {
           assertCompatibleArg(
             inferQuickShape(item, rootShape, currentShape, bindings),

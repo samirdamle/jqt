@@ -1,3 +1,4 @@
+import { type BuiltinDef, DEFINED_BUILTINS } from "./builtins/index.js";
 import { jqtError } from "./errors.js";
 import { type PathSegment, type PathSelector, parsePath } from "./path.js";
 import type { CompiledQuery, ConditionalAst, ExprAst, QueryAst } from "./types.js";
@@ -87,7 +88,6 @@ const ALWAYS_STRING_FNS = new Set([
   "$uppercase",
   "$lowercase",
   "$substring",
-  "$replace",
 ]);
 
 const ALWAYS_NUMBER_FNS = new Set([
@@ -808,6 +808,21 @@ function staticStringArray(expr: ExprAst | undefined): string[] | undefined {
   return undefined;
 }
 
+/** Output type of a defined built-in (ADR-0016 §7). Lenient calls may always be MISSING. */
+function inferDefined(def: BuiltinDef, arg: ExprAst, ctx: InferCtx): InferredType {
+  const lenient = ctx.mode === "lenient";
+  const { returns } = def;
+  if (returns.kind === "shape") {
+    return { shape: returns.shape, optional: lenient || returns.optional === true };
+  }
+  const source = returns.field === undefined ? arg : getObjectArgField(arg, returns.field);
+  const input = source ? inferExpr(source, ctx) : ANY_OPT;
+  if (returns.kind === "inputElement") {
+    return { shape: elemTypeOf(input).shape, optional: true };
+  }
+  return { shape: [elemTypeOf(input).shape], optional: lenient };
+}
+
 function inferCall(expr: Extract<ExprAst, { kind: "call" }>, ctx: InferCtx): InferredType {
   const { name, arg } = expr;
   const lenient = ctx.mode === "lenient";
@@ -818,6 +833,9 @@ function inferCall(expr: Extract<ExprAst, { kind: "call" }>, ctx: InferCtx): Inf
     if (ext.outputType === "array") return { shape: ["any"], optional: false };
     return { shape: ext.outputType, optional: false };
   }
+
+  const def = DEFINED_BUILTINS.get(name);
+  if (def) return inferDefined(def, arg, ctx);
 
   if (name === "$stats.describe") {
     return { shape: STATS_DESCRIBE_SHAPE, optional: true };
@@ -1051,7 +1069,7 @@ function isStringCallProven(name: string, arg: ExprAst, ctx: InferCtx): boolean 
   if (name === "$uppercase" || name === "$lowercase") {
     return isProvenShape(inferExpr(arg, ctx), ["string"]);
   }
-  if (name === "$mask" || name === "$substring" || name === "$replace") {
+  if (name === "$mask" || name === "$substring") {
     const valExpr = getObjectArgField(arg, "value");
     return valExpr !== undefined && isProvenShape(inferExpr(valExpr, ctx), ["string"]);
   }

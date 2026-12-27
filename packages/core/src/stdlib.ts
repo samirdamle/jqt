@@ -1,4 +1,14 @@
 import type { BudgetTracker } from "./budget.js";
+import {
+  handleRuntimeError,
+  requireArrayArg,
+  requireNonNegInt,
+  requireNumber,
+  requireObjectArg,
+  requireString,
+} from "./builtins/args.js";
+import { canonicalDate, toInstant } from "./builtins/dates.js";
+import { callDefined, DEFINED_BUILTINS } from "./builtins/index.js";
 import { jqtError } from "./errors.js";
 import { evalSegments, parsePath, setDestination } from "./path.js";
 import type { ExtensionDescriptor, ExtensionRegistry, OutputType } from "./types.js";
@@ -46,7 +56,6 @@ export const STANDARD_FUNCTION_NAMES: ReadonlySet<string> = new Set([
   "$uppercase",
   "$lowercase",
   "$substring",
-  "$replace",
   "$add",
   "$subtract",
   "$multiply",
@@ -74,6 +83,7 @@ export const STANDARD_FUNCTION_NAMES: ReadonlySet<string> = new Set([
   "$merge",
   "$size",
   "$countBy",
+  ...DEFINED_BUILTINS.keys(),
 ]);
 
 export const BUILTIN_FUNCTION_NAMES: ReadonlySet<string> = new Set([
@@ -83,9 +93,6 @@ export const BUILTIN_FUNCTION_NAMES: ReadonlySet<string> = new Set([
 
 const EXT_NAME_RE = /^\$ext\.[a-z][A-Za-z0-9_]*\.[a-z][A-Za-z0-9_]*$/;
 const STRICT_NUMBER_RE = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/;
-const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const ISO_DATETIME_RE =
-  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/;
 
 export function createExtensionRegistry(): ExtensionRegistry {
   const map = new Map<string, ExtensionDescriptor>();
@@ -123,130 +130,6 @@ export function createExtensionRegistry(): ExtensionRegistry {
       return Array.from(map.values());
     },
   };
-}
-
-function handleRuntimeError(
-  mode: Mode,
-  code: "TYPE_ERROR" | "INVALID_NUMBER" | "DIVISION_BY_ZERO",
-  path: string,
-  message: string,
-): RuntimeValue {
-  if (mode === "lenient") {
-    return MISSING;
-  }
-  throw jqtError(code, "eval", path, message);
-}
-
-function requireObjectArg(arg: RuntimeValue, name: string, path: string): JsonObject {
-  if (!isPlainObject(arg)) {
-    throw jqtError(
-      "ARITY_ERROR",
-      "eval",
-      path,
-      `${name} requires a named-object argument, got ${valueKind(arg)}`,
-    );
-  }
-  return arg;
-}
-
-function requireArrayArg(
-  arg: RuntimeValue,
-  name: string,
-  path: string,
-  mode: Mode,
-): JsonArray | null {
-  if (!Array.isArray(arg)) {
-    if (mode === "lenient") return null;
-    throw jqtError("TYPE_ERROR", "eval", path, `${name} requires an array, got ${valueKind(arg)}`);
-  }
-  return arg;
-}
-
-function requireString(val: RuntimeValue, name: string, path: string, mode: Mode): string | null {
-  if (typeof val !== "string") {
-    if (mode === "lenient") return null;
-    throw jqtError("TYPE_ERROR", "eval", path, `${name} requires a string, got ${valueKind(val)}`);
-  }
-  return val;
-}
-
-function requireNumber(val: RuntimeValue, name: string, path: string, mode: Mode): number | null {
-  if (typeof val !== "number") {
-    if (mode === "lenient") return null;
-    throw jqtError("TYPE_ERROR", "eval", path, `${name} requires a number, got ${valueKind(val)}`);
-  }
-  if (!Number.isFinite(val)) {
-    if (mode === "lenient") return null;
-    throw jqtError("INVALID_NUMBER", "eval", path, `${name} received non-finite number`);
-  }
-  return val;
-}
-
-function requireNonNegInt(
-  val: RuntimeValue,
-  name: string,
-  path: string,
-  mode: Mode,
-): number | null {
-  const n = requireNumber(val, name, path, mode);
-  if (n === null) return null;
-  if (!Number.isInteger(n) || n < 0) {
-    if (mode === "lenient") return null;
-    throw jqtError("TYPE_ERROR", "eval", path, `${name} requires a non-negative integer`);
-  }
-  return n;
-}
-
-function parseIsoDate(input: string, path: string, mode: Mode): RuntimeValue {
-  const dateMatch = ISO_DATE_RE.exec(input);
-  if (dateMatch) {
-    const year = Number(dateMatch[1]);
-    const month = Number(dateMatch[2]);
-    const day = Number(dateMatch[3]);
-    const dt = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
-    if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) {
-      return handleRuntimeError(mode, "TYPE_ERROR", path, `Invalid calendar date: "${input}"`);
-    }
-    return dt.toISOString();
-  }
-  const dtMatch = ISO_DATETIME_RE.exec(input);
-  if (dtMatch) {
-    const year = Number(dtMatch[1]);
-    const month = Number(dtMatch[2]);
-    const day = Number(dtMatch[3]);
-    const hour = Number(dtMatch[4]);
-    const min = Number(dtMatch[5]);
-    const sec = Number(dtMatch[6]);
-    const frac = dtMatch[7] ?? "0";
-    const ms = Number(frac.padEnd(3, "0").slice(0, 3));
-    const check = new Date(Date.UTC(year, month - 1, day));
-    if (
-      check.getUTCFullYear() !== year ||
-      check.getUTCMonth() !== month - 1 ||
-      check.getUTCDate() !== day ||
-      hour > 23 ||
-      min > 59 ||
-      sec > 59
-    ) {
-      return handleRuntimeError(mode, "TYPE_ERROR", path, `Invalid datetime: "${input}"`);
-    }
-    const tz = dtMatch[8] as string;
-    if (tz !== "Z") {
-      const tzH = Number(tz.slice(1, 3));
-      const tzM = Number(tz.slice(4, 6));
-      if (tzH > 23 || tzM > 59) {
-        return handleRuntimeError(mode, "TYPE_ERROR", path, `Invalid timezone offset: "${tz}"`);
-      }
-    }
-    const parsedMs = Date.parse(input);
-    if (!Number.isFinite(parsedMs)) {
-      return handleRuntimeError(mode, "TYPE_ERROR", path, `Invalid datetime: "${input}"`);
-    }
-    const out = new Date(parsedMs);
-    out.setUTCMilliseconds(ms);
-    return out.toISOString();
-  }
-  return handleRuntimeError(mode, "TYPE_ERROR", path, `Unsupported date format: "${input}"`);
 }
 
 function deepMergeObjects(base: JsonObject, patch: JsonObject, path: string): JsonObject {
@@ -367,30 +250,8 @@ export function callBuiltin(
     }
 
     case "$date": {
-      if (typeof evaluatedArg === "string") {
-        return parseIsoDate(evaluatedArg, errPath, mode);
-      }
-      if (typeof evaluatedArg === "number") {
-        if (!Number.isFinite(evaluatedArg)) {
-          return handleRuntimeError(
-            mode,
-            "INVALID_NUMBER",
-            errPath,
-            "$date received non-finite number",
-          );
-        }
-        const dt = new Date(evaluatedArg);
-        if (!Number.isFinite(dt.getTime())) {
-          return handleRuntimeError(mode, "TYPE_ERROR", errPath, "$date epoch ms out of range");
-        }
-        return dt.toISOString();
-      }
-      return handleRuntimeError(
-        mode,
-        "TYPE_ERROR",
-        errPath,
-        `$date requires string or number, got ${valueKind(evaluatedArg)}`,
-      );
+      const epochMs = toInstant(evaluatedArg, name, errPath, mode);
+      return epochMs === null ? MISSING : canonicalDate(epochMs);
     }
 
     case "$number": {
@@ -534,21 +395,6 @@ export function callBuiltin(
         : cps.length;
       if (end === null) return MISSING;
       return cps.slice(start, Math.min(end, cps.length)).join("");
-    }
-
-    case "$replace": {
-      const obj = requireObjectArg(evaluatedArg, name, errPath);
-      const val = requireString(obj.value as RuntimeValue, name, errPath, mode);
-      if (val === null) return MISSING;
-      const search = requireString(obj.search as RuntimeValue, "$replace.search", errPath, mode);
-      if (search === null) return MISSING;
-      const rep = requireString(obj.replace as RuntimeValue, "$replace.replace", errPath, mode);
-      if (rep === null) return MISSING;
-      if (hasOwn(obj, "all") && typeof obj.all !== "boolean") {
-        return handleRuntimeError(mode, "TYPE_ERROR", errPath, "$replace.all must be boolean");
-      }
-      const all = obj.all === true;
-      return all ? val.replaceAll(search, () => rep) : val.replace(search, () => rep);
     }
 
     case "$add": {
@@ -887,8 +733,13 @@ export function callBuiltin(
       );
     }
 
-    default:
-      throw jqtError("UNKNOWN_FUNCTION", "eval", errPath, `Unknown function "${name}"`);
+    default: {
+      const def = DEFINED_BUILTINS.get(name);
+      if (def === undefined) {
+        throw jqtError("UNKNOWN_FUNCTION", "eval", errPath, `Unknown function "${name}"`);
+      }
+      return callDefined(def, evaluatedArg, { mode, budget, path: errPath });
+    }
   }
 }
 

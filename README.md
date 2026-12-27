@@ -147,6 +147,27 @@ Inside the `$map`, `?` and `...` act on each order, and orders that don't match 
 
 Start from the narrowest path you know (`@store..price`, not `@..price`), so unrelated fields with the same name aren't picked up. With an input shape, the compiler warns when a `..` name can match more than one field.
 
+## Text, Numbers and Dates
+
+The everyday transformations are built in. They work the same in every implementation: no locale or time zone database is consulted.
+
+| Query | Result |
+|---|---|
+| `{ "$split": { "value": "a,b,c", "separator": "," } }` | `["a", "b", "c"]` |
+| `{ "$join": { "input": "@tags", "separator": ", " } }` | `"math, poetry"` |
+| `{ "$trim": "@name" }` | `"Ada"` from `"  Ada "` |
+| `{ "$padStart": { "value": "7", "length": 3, "fill": "0" } }` | `"007"` |
+| `{ "$replace": { "value": "@phone", "search": "[^0-9]", "replace": "", "regex": true, "all": true } }` | `"15551234567"` |
+| `{ "$formatNumber": { "value": 1234567.891, "decimals": 2, "thousands": "," } }` | `"1,234,567.89"` |
+| `{ "$formatDate": { "value": "@at", "format": "DD MMM YYYY, HH:mm:ss" } }` | `"27 Dec 2026, 21:05:09"` |
+| `{ "$formatDate": { "value": "@at", "format": "h:mm A", "offset": "+05:30" } }` | `"2:35 AM"` |
+| `{ "$parseDate": { "value": "27/12/2026", "format": "DD/MM/YYYY" } }` | `"2026-12-27T00:00:00.000Z"` |
+| `{ "$dateAdd": { "value": "@invoiced", "amount": 30, "unit": "day" } }` | The due date |
+| `{ "$dateDiff": { "start": "@born", "end": "@today", "unit": "year" } }` | Age in whole years |
+| `{ "$slice": { "input": "@events", "start": -3 } }` | The last three events |
+
+Also: `$trimStart`, `$trimEnd`, `$padEnd`, `$startsWith`, `$endsWith`, `$floor`, `$ceil`, `$keys`, `$values`, `$entries`, `$reverse` and `$last`. See [spec 03](docs/spec/03-stdlib-v1.md) for every function and the date format tokens.
+
 ## How JQT Compares
 
 | Dimension | JQT | `jq` | JSONPath (RFC 9535) | GraphQL |
@@ -206,8 +227,8 @@ Exit codes: `0` success/match, `1` noMatch (single-document mode), `2` structure
 
 - **Language spec:** [`docs/spec/01-grammar-and-paths.md`](docs/spec/01-grammar-and-paths.md) · [`02-operators-and-semantics.md`](docs/spec/02-operators-and-semantics.md) · [`03-stdlib-v1.md`](docs/spec/03-stdlib-v1.md) · [`04-pack-stats-v1.md`](docs/spec/04-pack-stats-v1.md)
 - **Machine-readable assets:** [`jqt-v1.schema.json`](docs/spec/jqt-v1.schema.json) · [`stdlib-v1.json`](docs/spec/stdlib-v1.json) · [`pack-stats-v1.json`](docs/spec/pack-stats-v1.json)
-- **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`–`ADR-0015`)
-- **Language-agnostic conformance suite:** [`conformance/README.md`](conformance/README.md) (153 deterministic cases, including the opt-in `$stats` pack)
+- **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`–`ADR-0016`)
+- **Language-agnostic conformance suite:** [`conformance/README.md`](conformance/README.md) (194 deterministic cases, including the opt-in `$stats` pack)
 - **Security model:** [`SECURITY.md`](SECURITY.md)
 
 ## License

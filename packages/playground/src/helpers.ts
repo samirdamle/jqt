@@ -254,6 +254,7 @@ export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   "conditionals-symbols": "Conditionals",
   "shorthand-operators": "Shorthand",
   "recursive-descent": "Deep search",
+  "everyday-functions": "Text, numbers & dates",
 };
 
 export const SHORT_LABELS: Readonly<Record<string, string>> = {
@@ -354,6 +355,19 @@ export const SHORT_LABELS: Readonly<Record<string, string>> = {
   "descent-wildcard": "..[*] every value",
   "descent-index": "..[0]",
   "descent-in-predicate": ".. in a condition",
+  "text-split-join": "Split & join",
+  "text-trim": "Trim",
+  "text-pad": "Pad",
+  "text-replace-regex": "Regex replace",
+  "number-format-decimals": "Decimals",
+  "number-format-separators": "1,234.56",
+  "date-format-basic": "Format date",
+  "date-format-offset": "Time at offset",
+  "date-parse": "Parse date",
+  "date-add": "Add days",
+  "date-diff": "Date difference",
+  "object-keys-values-entries": "Keys & values",
+  "array-slice": "Slice",
 };
 
 export function formatShortLabel(tc: Pick<GalleryCase, "id" | "title">): string {

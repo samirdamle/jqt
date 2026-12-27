@@ -3,7 +3,7 @@ import { validateAgainstSchema } from "./contracts.js";
 import { jqtError } from "./errors.js";
 import { callStatsFunction, STATS_FUNCTION_NAMES } from "./packs/stats.js";
 import { evalSegments, type ParsedPath, setDestination } from "./path.js";
-import { compileRegex, testRegex } from "./regex.js";
+import { compileRegexAtEval, testRegex } from "./regex.js";
 import { callBuiltin, invokeExtension } from "./stdlib.js";
 import type {
   ClauseTrace,
@@ -215,7 +215,7 @@ function evalComparison(
         const re =
           comp.rhs.kind === "literal" && comp.rhs.regex
             ? comp.rhs.regex
-            : compileRegex(rhsVal, "eval", errPath);
+            : compileRegexAtEval(rhsVal, errPath);
         ctx.budget.step(errPath);
         return testRegex(re, lhs);
       } catch (err) {
