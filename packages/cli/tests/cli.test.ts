@@ -48,6 +48,11 @@ describe("@jqt/cli", () => {
       1,
     );
     expect(miss.out).toEqual([]);
+
+    // A missing top-level result is null, a match (ADR-0017).
+    const nul = makeIo({}, JSON.stringify({ name: "Ada" }));
+    expect(await runCli(["-q", '{"=":"@email"}'], nul.io)).toBe(0);
+    expect(nul.out).toEqual(["null"]);
   });
 
   it("supports --query-file, --input, --pretty, --batch, --ndjson, --validate-only", async () => {
