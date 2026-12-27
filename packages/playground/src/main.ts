@@ -6,6 +6,10 @@ import suite04 from "../../../conformance/cases/04-missing-types-errors.json";
 import suite05 from "../../../conformance/cases/05-stdlib.json";
 import suite06 from "../../../conformance/cases/06-extensions-budgets.json";
 import suite07 from "../../../conformance/cases/07-pack-stats.json";
+import suite08 from "../../../conformance/cases/08-conditionals-symbols.json";
+import suite09 from "../../../conformance/cases/09-shorthand-operators.json";
+import suite10 from "../../../conformance/cases/10-recursive-descent.json";
+import suite11 from "../../../conformance/cases/11-everyday-functions.json";
 import packStatsManifest from "../../../docs/spec/pack-stats-v1.json";
 import stdlibManifest from "../../../docs/spec/stdlib-v1.json";
 import {
@@ -32,6 +36,10 @@ const ALL_CASES: GalleryCase[] = [
   ...(suite05.cases as GalleryCase[]),
   ...(suite06.cases as GalleryCase[]),
   ...(suite07.cases as GalleryCase[]),
+  ...(suite08.cases as GalleryCase[]),
+  ...(suite09.cases as GalleryCase[]),
+  ...(suite10.cases as GalleryCase[]),
+  ...(suite11.cases as GalleryCase[]),
 ];
 
 const GALLERY_FILTERS = [
@@ -46,6 +54,7 @@ const GALLERY_FILTERS = [
   { id: "conditionals-symbols", label: formatCategoryLabel("conditionals-symbols") },
   { id: "shorthand-operators", label: formatCategoryLabel("shorthand-operators") },
   { id: "recursive-descent", label: formatCategoryLabel("recursive-descent") },
+  { id: "everyday-functions", label: formatCategoryLabel("everyday-functions") },
   { id: "errors", label: "Errors" },
 ];
 

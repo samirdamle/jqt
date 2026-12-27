@@ -27,10 +27,10 @@ function expectJqtError(fn: () => unknown, code: string, phase?: string): JqtErr
 }
 
 describe("stdlib manifest counts", () => {
-  it("exposes 17 Core and 31 Standard built-in functions (48 total)", () => {
+  it("exposes 17 Core and 53 Standard built-in functions (70 total)", () => {
     expect(CORE_FUNCTION_NAMES.size).toBe(17);
-    expect(STANDARD_FUNCTION_NAMES.size).toBe(31);
-    expect(BUILTIN_FUNCTION_NAMES.size).toBe(48);
+    expect(STANDARD_FUNCTION_NAMES.size).toBe(53);
+    expect(BUILTIN_FUNCTION_NAMES.size).toBe(70);
   });
 });
 

@@ -19,5 +19,6 @@ This directory records JQT's accepted architectural and language-specification d
 | [ADR-0013](0013-logical-and-or-symbols.md) | `&&` and `\|\|` for Logical AND and OR | Accepted | §3.1, §11; supersedes ADR-0003 §1 and ADR-0012 §6 in part |
 | [ADR-0014](0014-shorthand-operators-and-optional-as.md) | Shorthand Operators `+`, `??`, `\|>`, Optional `as` and Optional `input` | Accepted | §6, §8; extends ADR-0012 §4 discrimination |
 | [ADR-0015](0015-recursive-descent.md) | Recursive Descent (`..`) in Reference Paths | Accepted | §10.5; extends spec `01` §4 path grammar |
+| [ADR-0016](0016-text-number-date-and-collection-functions.md) | Text, Number Formatting, Date and Collection Functions | Accepted | §7; extends spec `03` (17 Core + 53 Standard) |
 
 Source interview: [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md).

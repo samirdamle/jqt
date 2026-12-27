@@ -1,3 +1,4 @@
+import { checkArgKeys, DEFINED_BUILTINS } from "./builtins/index.js";
 import { resolveContracts } from "./contracts.js";
 import { jqtError } from "./errors.js";
 import { STATS_FUNCTION_NAMES } from "./packs/stats.js";
@@ -705,12 +706,19 @@ function compileExpr(
         throw jqtError("UNKNOWN_FUNCTION", "validate", fnPath, `Unknown function "${fnName}"`);
       }
     }
-    return {
-      kind: "call",
-      name: fnName,
-      arg: compileExpr(argRaw, scope, extensions, packs, fnPath),
-      errPath: fnPath,
-    };
+    const arg = compileExpr(argRaw, scope, extensions, packs, fnPath);
+    const def = DEFINED_BUILTINS.get(fnName);
+    // A named-object argument written as a literal is checked now, not on every document.
+    if (def && arg.kind === "object" && arg.spread.kind === "none" && isPlainObject(argRaw)) {
+      checkArgKeys(def, argRaw, "validate", fnPath);
+      // Only fields written as literals are known now; "@..." references are read later.
+      const literals: JsonObject = {};
+      for (const { key, value } of arg.entries) {
+        if (value.kind === "literal") literals[key] = value.value;
+      }
+      def.checkLiterals?.(literals, fnPath);
+    }
+    return { kind: "call", name: fnName, arg, errPath: fnPath };
   }
 
   // ADR-0014 §1: "+", "??" or "|>" makes an operator expression.

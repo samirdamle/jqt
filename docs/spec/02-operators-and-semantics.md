@@ -229,7 +229,7 @@ Every error is a JSON-serializable object:
 | `SHADOWED_BINDING` | `validate` | Nested `as` redeclares an active enclosing binding | Error | Error |
 | `UNKNOWN_FUNCTION` | `validate` | Unrecognized `$` function (including the removed `$if`) or unregistered `$ext.<ns>.<fn>` | Error | Error |
 | `ARITY_ERROR` | `validate`, `eval` | Wrong argument count, missing required named arg for a `$` function, or an empty `$cases` array | Error | Error |
-| `INVALID_REGEX` | `validate`, `eval` | Invalid or non-RE2-compatible regex pattern in `~` | Error | `false` (`eval` only) |
+| `INVALID_REGEX` | `validate`, `eval` | Invalid or non-RE2-compatible regex pattern in `~` or in `$replace` with `regex: true` | Error | `false` for `~`, `MISSING` for `$replace` (`eval` only) |
 | `INVALID_NUMBER` | `eval` | Non-finite number (`NaN`, `Infinity`, `-Infinity`) in input, comparison, or output | Error | `MISSING` |
 | `DIVISION_BY_ZERO` | `eval` | Numeric division or modulo by `0` | Error | `MISSING` |
 | `TYPE_ERROR` | `eval` | Incompatible operand type (ordering mismatch, non-string regex LHS, `$contains` on number/bool, `[*]` on non-array, strict stdlib arg mismatch) | Error | `false` (predicates) / `MISSING` (expressions) |
@@ -257,7 +257,8 @@ Per [ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md), media type is
    - Loop iteration (`$map`, `$filter`, `$reduce`, `$some`, `$every`, `$none`, `$groupBy`, `$keyBy`, `$countBy`, `$uniqBy`, `$sortBy`, `$orderBy`, `$find`), and each `$cases` branch tested.
    - A conditional expression is one AST node; only its selected branch adds further steps.
    - An operator expression (`+`, `??`, `|>`) is one AST node plus the steps of the operands it evaluates.
-   - Regex match attempt (`~`).
+   - Regex match attempt (`~`, and `$replace` with `regex: true`).
+   - Each code point or element added by `$split`, `$join`, `$padStart`, `$padEnd`, `$keys`, `$values`, `$entries`, `$reverse` and `$slice`, charged before it is built ([ADR-0016](../adr/0016-text-number-date-and-collection-functions.md) §5).
 2. **Compile-once API contract:**
    - `compile(query, options?) -> CompiledQuery` runs `parse` + `validate` + path parsing + RE2 regex compilation once and returns an immutable plan.
    - `evaluate(compiled, doc)` runs single-document execution against the frozen plan.

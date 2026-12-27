@@ -1,0 +1,1446 @@
+{
+  "suite": "11-everyday-functions",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "text-split-join",
+      "title": "Split text and join it back",
+      "description": "$split breaks a string on a separator; $join glues strings with one",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "tags": {
+            "$split": {
+              "value": "@tags",
+              "separator": ","
+            }
+          },
+          "csv": {
+            "$join": {
+              "input": [
+                "a",
+                "b",
+                "c"
+              ],
+              "separator": ";"
+            }
+          }
+        }
+      },
+      "input": {
+        "name": "  Ada Lovelace ",
+        "tags": "math,poetry,,engines",
+        "id": 7
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "tags": [
+            "math",
+            "poetry",
+            "",
+            "engines"
+          ],
+          "csv": "a;b;c"
+        }
+      }
+    },
+    {
+      "id": "text-split-code-points",
+      "title": "Split into characters",
+      "description": "An empty separator splits into Unicode code points",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$split": {
+            "value": "héllo👋",
+            "separator": ""
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": [
+          "h",
+          "é",
+          "l",
+          "l",
+          "o",
+          "👋"
+        ]
+      }
+    },
+    {
+      "id": "text-join-default-separator",
+      "title": "Join without a separator",
+      "description": "separator defaults to the empty string",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$join": {
+            "input": [
+              "2026",
+              "12",
+              "27"
+            ]
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": "20261227"
+      }
+    },
+    {
+      "id": "text-join-non-string",
+      "title": "Reject non-strings in $join",
+      "description": "Numbers must be converted with $string first",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$join": {
+            "input": [
+              "a",
+              1
+            ]
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "text-trim",
+      "title": "Trim white space",
+      "description": "$trim, $trimStart and $trimEnd remove white space at either or both ends",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "both": {
+            "$trim": "@name"
+          },
+          "start": {
+            "$trimStart": "@name"
+          },
+          "end": {
+            "$trimEnd": "@name"
+          }
+        }
+      },
+      "input": {
+        "name": "  Ada Lovelace ",
+        "tags": "math,poetry,,engines",
+        "id": 7
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "both": "Ada Lovelace",
+          "start": "Ada Lovelace ",
+          "end": "  Ada Lovelace"
+        }
+      }
+    },
+    {
+      "id": "text-trim-pipeline",
+      "title": "Clean and upper-case a name",
+      "description": "Compose text functions with |>",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "|>": [
+            "@name",
+            {
+              "$trim": "@"
+            },
+            {
+              "$uppercase": "@"
+            }
+          ]
+        }
+      },
+      "input": {
+        "name": "  Ada Lovelace ",
+        "tags": "math,poetry,,engines",
+        "id": 7
+      },
+      "expected": {
+        "kind": "match",
+        "output": "ADA LOVELACE"
+      }
+    },
+    {
+      "id": "text-pad",
+      "title": "Pad to a fixed width",
+      "description": "$padStart and $padEnd fill to a length; fill defaults to a space and repeats",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "invoice": {
+            "+": [
+              "INV-",
+              {
+                "$padStart": {
+                  "value": {
+                    "$string": "@id"
+                  },
+                  "length": 5,
+                  "fill": "0"
+                }
+              }
+            ]
+          },
+          "cell": {
+            "$padEnd": {
+              "value": "ab",
+              "length": 5
+            }
+          },
+          "dots": {
+            "$padEnd": {
+              "value": "x",
+              "length": 6,
+              "fill": ".:"
+            }
+          }
+        }
+      },
+      "input": {
+        "name": "  Ada Lovelace ",
+        "tags": "math,poetry,,engines",
+        "id": 7
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "invoice": "INV-00007",
+          "cell": "ab   ",
+          "dots": "x.:.:."
+        }
+      }
+    },
+    {
+      "id": "text-pad-longer-unchanged",
+      "title": "Leave long values alone",
+      "description": "A value already at or past the length is returned unchanged",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$padStart": {
+            "value": "abcdef",
+            "length": 3,
+            "fill": "0"
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": "abcdef"
+      }
+    },
+    {
+      "id": "text-pad-empty-fill",
+      "title": "Reject an empty fill",
+      "description": "fill must not be empty",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$padStart": {
+            "value": "a",
+            "length": 3,
+            "fill": ""
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "text-starts-ends",
+      "title": "Test a prefix or suffix",
+      "description": "$startsWith and $endsWith are case-sensitive",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "inv": {
+            "$startsWith": {
+              "value": "INV-12",
+              "search": "INV-"
+            }
+          },
+          "lower": {
+            "$startsWith": {
+              "value": "INV-12",
+              "search": "inv"
+            }
+          },
+          "json": {
+            "$endsWith": {
+              "value": "data.json",
+              "search": ".json"
+            }
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "inv": true,
+          "lower": false,
+          "json": true
+        }
+      }
+    },
+    {
+      "id": "text-replace-regex",
+      "title": "Replace with a regular expression",
+      "description": "regex: true reads search as an RE2 pattern; $1 inserts a group",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "digits": {
+            "$replace": {
+              "value": "+1 (555) 123-4567",
+              "search": "[^0-9]",
+              "replace": "",
+              "regex": true,
+              "all": true
+            }
+          },
+          "swapped": {
+            "$replace": {
+              "value": "Lovelace, Ada",
+              "search": "(\\w+), (\\w+)",
+              "replace": "$2 $1",
+              "regex": true
+            }
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "digits": "15551234567",
+          "swapped": "Ada Lovelace"
+        }
+      }
+    },
+    {
+      "id": "text-replace-literal-default",
+      "title": "Treat search as text by default",
+      "description": "Without regex, dots and brackets are plain characters",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$replace": {
+            "value": "a.b.c",
+            "search": ".",
+            "replace": "/",
+            "all": true
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": "a/b/c"
+      }
+    },
+    {
+      "id": "text-replace-bad-regex",
+      "title": "Reject an invalid pattern",
+      "description": "An invalid literal RE2 pattern raises INVALID_REGEX when the query compiles, as for ~",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$replace": {
+            "value": "a",
+            "search": "(",
+            "replace": "",
+            "regex": true
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_REGEX",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "text-replace-bad-regex-dynamic",
+      "title": "Reject an invalid pattern from the input",
+      "description": "A pattern read from the document is checked when it runs",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$replace": {
+            "value": "a",
+            "search": "@pattern",
+            "replace": "",
+            "regex": true
+          }
+        }
+      },
+      "input": {
+        "pattern": "("
+      },
+      "expected": {
+        "kind": "error",
+        "code": "INVALID_REGEX",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "text-replace-bad-regex-lenient",
+      "title": "Skip an invalid pattern in lenient mode",
+      "description": "In lenient mode an invalid pattern from the input makes the result MISSING",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "lenient",
+      "execution": "document",
+      "query": {
+        "=": {
+          "r": {
+            "$replace": {
+              "value": "a",
+              "search": "@pattern",
+              "replace": "",
+              "regex": true
+            }
+          },
+          "ok": true
+        }
+      },
+      "input": {
+        "pattern": "("
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "text-unknown-argument",
+      "title": "Reject an unknown argument",
+      "description": "Literal named arguments are checked when the query compiles",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$split": {
+            "value": "a,b",
+            "separator": ",",
+            "limit": 1
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "SCHEMA_ERROR",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "number-floor-ceil",
+      "title": "Round down or up",
+      "description": "$floor and $ceil return integers; -0 becomes 0",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "floor": {
+            "$floor": -2.5
+          },
+          "ceil": {
+            "$ceil": 2.1
+          },
+          "zero": {
+            "$ceil": -0.5
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "floor": -3,
+          "ceil": 3,
+          "zero": 0
+        }
+      }
+    },
+    {
+      "id": "number-format-decimals",
+      "title": "Show a fixed number of decimals",
+      "description": "decimals rounds half away from zero and pads with zeros",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §2",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "price": {
+            "$formatNumber": {
+              "value": 2.5,
+              "decimals": 2
+            }
+          },
+          "half": {
+            "$formatNumber": {
+              "value": 0.125,
+              "decimals": 2
+            }
+          },
+          "whole": {
+            "$formatNumber": {
+              "value": 2.5,
+              "decimals": 0
+            }
+          },
+          "neg": {
+            "$formatNumber": {
+              "value": -1.5,
+              "decimals": 0
+            }
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "price": "2.50",
+          "half": "0.13",
+          "whole": "3",
+          "neg": "-2"
+        }
+      }
+    },
+    {
+      "id": "number-format-separators",
+      "title": "Group thousands",
+      "description": "thousands and decimal set the separators; nothing is locale-dependent",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §2",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "us": {
+            "$formatNumber": {
+              "value": 1234567.891,
+              "decimals": 2,
+              "thousands": ","
+            }
+          },
+          "de": {
+            "$formatNumber": {
+              "value": 1234567.891,
+              "decimals": 2,
+              "thousands": ".",
+              "decimal": ","
+            }
+          },
+          "small": {
+            "$formatNumber": {
+              "value": 999,
+              "thousands": ","
+            }
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "us": "1,234,567.89",
+          "de": "1.234.567,89",
+          "small": "999"
+        }
+      }
+    },
+    {
+      "id": "number-format-plain",
+      "title": "Never use exponent notation",
+      "description": "Without decimals the shortest exact digits are shown in plain form",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "big": {
+            "$formatNumber": {
+              "value": 1e+21
+            }
+          },
+          "tiny": {
+            "$formatNumber": {
+              "value": 1.5e-07
+            }
+          },
+          "plain": {
+            "$formatNumber": {
+              "value": 0.1
+            }
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "big": "1000000000000000000000",
+          "tiny": "0.00000015",
+          "plain": "0.1"
+        }
+      }
+    },
+    {
+      "id": "number-format-negative-zero",
+      "title": "Drop the sign of a rounded zero",
+      "description": "A value that rounds to zero is shown without a minus sign",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$formatNumber": {
+            "value": -0.001,
+            "decimals": 2
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": "0.00"
+      }
+    },
+    {
+      "id": "number-format-too-many-decimals",
+      "title": "Limit decimals to 20",
+      "description": "decimals must be an integer from 0 to 20",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §2",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$formatNumber": {
+            "value": 1,
+            "decimals": 21
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "date-format-basic",
+      "title": "Format a date and time",
+      "description": "Tokens such as YYYY, MM, DD, HH, mm and ss build the text",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "iso": {
+            "$formatDate": {
+              "value": "@at",
+              "format": "YYYY-MM-DD HH:mm:ss"
+            }
+          },
+          "us": {
+            "$formatDate": {
+              "value": "@at",
+              "format": "MM/DD/YYYY h:mm A"
+            }
+          },
+          "ms": {
+            "$formatDate": {
+              "value": "@at",
+              "format": "HH:mm:ss.SSS"
+            }
+          }
+        }
+      },
+      "input": {
+        "at": "2026-12-27T21:05:09.042Z"
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "iso": "2026-12-27 21:05:09",
+          "us": "12/27/2026 9:05 PM",
+          "ms": "21:05:09.042"
+        }
+      }
+    },
+    {
+      "id": "date-format-names",
+      "title": "Use month and weekday names",
+      "description": "MMMM, MMM, dddd and ddd print English names; [brackets] hold literal text",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$formatDate": {
+            "value": "@at",
+            "format": "dddd, D MMMM YYYY [at] H:mm ([ddd] D MMM YY)"
+          }
+        }
+      },
+      "input": {
+        "at": "2026-12-27T21:05:09.042Z"
+      },
+      "expected": {
+        "kind": "match",
+        "output": "Sunday, 27 December 2026 at 21:05 (ddd 27 Dec 26)"
+      }
+    },
+    {
+      "id": "date-format-offset",
+      "title": "Show local time at an offset",
+      "description": "offset shifts the wall-clock time; Z prints the offset",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "india": {
+            "$formatDate": {
+              "value": "@at",
+              "format": "YYYY-MM-DDTHH:mmZ",
+              "offset": "+05:30"
+            }
+          },
+          "ny": {
+            "$formatDate": {
+              "value": "@at",
+              "format": "YYYY-MM-DD HH:mm ZZ",
+              "offset": "-05:00"
+            }
+          }
+        }
+      },
+      "input": {
+        "at": "2026-12-27T21:05:09.042Z"
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "india": "2026-12-28T02:35+05:30",
+          "ny": "2026-12-27 16:05 -0500"
+        }
+      }
+    },
+    {
+      "id": "date-format-epoch",
+      "title": "Format epoch values",
+      "description": "Numbers are epoch milliseconds; X and x print Unix seconds and milliseconds",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$formatDate": {
+            "value": 1000000000123,
+            "format": "YYYY-MM-DD HH:mm:ss X x"
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": "2001-09-09 01:46:40 1000000000 1000000000123"
+      }
+    },
+    {
+      "id": "date-format-midnight-noon",
+      "title": "Use a 12-hour clock",
+      "description": "hh is 12 at midnight and noon",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "midnight": {
+            "$formatDate": {
+              "value": "2026-01-01T00:30:00Z",
+              "format": "hh:mm a"
+            }
+          },
+          "noon": {
+            "$formatDate": {
+              "value": "2026-01-01T12:30:00Z",
+              "format": "hh:mm a"
+            }
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "midnight": "12:30 am",
+          "noon": "12:30 pm"
+        }
+      }
+    },
+    {
+      "id": "date-format-unknown-token",
+      "title": "Reject unknown tokens",
+      "description": "Letters that are not tokens must be in [brackets], so typos fail",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$formatDate": {
+            "value": "@at",
+            "format": "yyyy-mm-dd"
+          }
+        }
+      },
+      "input": {
+        "at": "2026-12-27T21:05:09.042Z"
+      },
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "date-format-time-zone-name",
+      "title": "Reject named time zones",
+      "description": "offset takes Z or ±HH:MM, not names like Europe/Paris",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$formatDate": {
+            "value": "@at",
+            "format": "HH:mm",
+            "offset": "Europe/Paris"
+          }
+        }
+      },
+      "input": {
+        "at": "2026-12-27T21:05:09.042Z"
+      },
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "date-parse",
+      "title": "Parse a non-ISO date",
+      "description": "$parseDate reads text with a format and returns the canonical UTC string",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "eu": {
+            "$parseDate": {
+              "value": "27/12/2026",
+              "format": "DD/MM/YYYY"
+            }
+          },
+          "named": {
+            "$parseDate": {
+              "value": "Dec 27, 2026 9:05 PM",
+              "format": "MMM D, YYYY h:mm A"
+            }
+          },
+          "local": {
+            "$parseDate": {
+              "value": "2026-12-27 21:05",
+              "format": "YYYY-MM-DD HH:mm",
+              "offset": "-08:00"
+            }
+          },
+          "withOffset": {
+            "$parseDate": {
+              "value": "2026-12-27T21:05+01:00",
+              "format": "YYYY-MM-DDTHH:mmZ"
+            }
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "eu": "2026-12-27T00:00:00.000Z",
+          "named": "2026-12-27T21:05:00.000Z",
+          "local": "2026-12-28T05:05:00.000Z",
+          "withOffset": "2026-12-27T20:05:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "date-parse-invalid-date",
+      "title": "Reject impossible dates",
+      "description": "31 February does not exist",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$parseDate": {
+            "value": "31/02/2026",
+            "format": "DD/MM/YYYY"
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "date-parse-mismatch",
+      "title": "Reject text that does not match",
+      "description": "The whole value must match the format",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$parseDate": {
+            "value": "2026-12-27 extra",
+            "format": "YYYY-MM-DD"
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "date-add",
+      "title": "Add time to a date",
+      "description": "$dateAdd adds an integer amount of a unit; months clamp to the month's last day",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "due": {
+            "$dateAdd": {
+              "value": "2026-12-27",
+              "amount": 30,
+              "unit": "day"
+            }
+          },
+          "monthEnd": {
+            "$dateAdd": {
+              "value": "2026-01-31",
+              "amount": 1,
+              "unit": "month"
+            }
+          },
+          "leap": {
+            "$dateAdd": {
+              "value": "2024-02-29",
+              "amount": 1,
+              "unit": "year"
+            }
+          },
+          "earlier": {
+            "$dateAdd": {
+              "value": "2026-03-01T00:00:00Z",
+              "amount": -90,
+              "unit": "minute"
+            }
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "due": "2027-01-26T00:00:00.000Z",
+          "monthEnd": "2026-02-28T00:00:00.000Z",
+          "leap": "2025-02-28T00:00:00.000Z",
+          "earlier": "2026-02-28T22:30:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "date-diff",
+      "title": "Measure time between dates",
+      "description": "$dateDiff counts whole units, truncated toward zero; months and years are calendar units",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "age": {
+            "$dateDiff": {
+              "start": "1815-12-10",
+              "end": "1852-11-27",
+              "unit": "year"
+            }
+          },
+          "days": {
+            "$dateDiff": {
+              "start": "2026-03-01",
+              "end": "2026-01-01",
+              "unit": "day"
+            }
+          },
+          "months": {
+            "$dateDiff": {
+              "start": "2026-01-31",
+              "end": "2026-02-28",
+              "unit": "month"
+            }
+          },
+          "hours": {
+            "$dateDiff": {
+              "start": "2026-12-27T00:00:00Z",
+              "end": "2026-12-27T05:59:59Z",
+              "unit": "hour"
+            }
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "match",
+        "output": {
+          "age": 36,
+          "days": -59,
+          "months": 1,
+          "hours": 5
+        }
+      }
+    },
+    {
+      "id": "date-add-out-of-range",
+      "title": "Stay within years 0000–9999",
+      "description": "A result after 9999-12-31 is an error",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$dateAdd": {
+            "value": "9999-12-31",
+            "amount": 1,
+            "unit": "day"
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "eval"
+      }
+    },
+    {
+      "id": "date-unknown-unit",
+      "title": "Reject unknown units",
+      "description": "unit is one of millisecond, second, minute, hour, day, week, month, year",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §3",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$dateDiff": {
+            "start": "2026-01-01",
+            "end": "2026-02-01",
+            "unit": "days"
+          }
+        }
+      },
+      "input": {},
+      "expected": {
+        "kind": "error",
+        "code": "TYPE_ERROR",
+        "phase": "validate"
+      }
+    },
+    {
+      "id": "object-keys-values-entries",
+      "title": "List keys, values and entries",
+      "description": "Objects are read in input key order",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §4",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "keys": {
+            "$keys": "@scores"
+          },
+          "values": {
+            "$values": "@scores"
+          },
+          "entries": {
+            "$entries": "@scores"
+          }
+        }
+      },
+      "input": {
+        "scores": {
+          "math": 90,
+          "art": 75,
+          "music": 82
+        },
+        "events": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "keys": [
+            "math",
+            "art",
+            "music"
+          ],
+          "values": [
+            90,
+            75,
+            82
+          ],
+          "entries": [
+            [
+              "math",
+              90
+            ],
+            [
+              "art",
+              75
+            ],
+            [
+              "music",
+              82
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "object-entries-round-trip",
+      "title": "Rebuild an object from entries",
+      "description": "Filter entries and rebuild the object with $object",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "$object": {
+            "$filter": {
+              "input": {
+                "$entries": "@scores"
+              },
+              "where": {
+                "@[1]": {
+                  ">=": 80
+                }
+              }
+            }
+          }
+        }
+      },
+      "input": {
+        "scores": {
+          "math": 90,
+          "art": 75,
+          "music": 82
+        },
+        "events": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "math": 90,
+          "music": 82
+        }
+      }
+    },
+    {
+      "id": "array-reverse-last",
+      "title": "Reverse a list and take its last element",
+      "description": "$last of an empty list is MISSING",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §4",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "newest": {
+            "$reverse": "@events"
+          },
+          "last": {
+            "$last": "@events"
+          },
+          "none": {
+            "$last": []
+          }
+        }
+      },
+      "input": {
+        "scores": {
+          "math": 90,
+          "art": 75,
+          "music": 82
+        },
+        "events": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "newest": [
+            "e",
+            "d",
+            "c",
+            "b",
+            "a"
+          ],
+          "last": "e"
+        }
+      }
+    },
+    {
+      "id": "array-slice",
+      "title": "Take part of a list",
+      "description": "Negative positions count from the end; out-of-range positions clamp",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §4",
+      "mode": "strict",
+      "execution": "document",
+      "galleryFeatured": true,
+      "query": {
+        "=": {
+          "lastThree": {
+            "$slice": {
+              "input": "@events",
+              "start": -3
+            }
+          },
+          "middle": {
+            "$slice": {
+              "input": "@events",
+              "start": 1,
+              "end": -1
+            }
+          },
+          "clamped": {
+            "$slice": {
+              "input": "@events",
+              "start": 3,
+              "end": 99
+            }
+          },
+          "empty": {
+            "$slice": {
+              "input": "@events",
+              "start": 4,
+              "end": 2
+            }
+          }
+        }
+      },
+      "input": {
+        "scores": {
+          "math": 90,
+          "art": 75,
+          "music": 82
+        },
+        "events": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "lastThree": [
+            "c",
+            "d",
+            "e"
+          ],
+          "middle": [
+            "b",
+            "c",
+            "d"
+          ],
+          "clamped": [
+            "d",
+            "e"
+          ],
+          "empty": []
+        }
+      }
+    },
+    {
+      "id": "object-keys-lenient",
+      "title": "Skip invalid input in lenient mode",
+      "description": "In lenient mode $keys of a non-object is MISSING",
+      "category": "everyday-functions",
+      "specRef": "ADR-0016 §4",
+      "mode": "lenient",
+      "execution": "document",
+      "query": {
+        "=": {
+          "k": {
+            "$keys": "@events"
+          },
+          "ok": true
+        }
+      },
+      "input": {
+        "scores": {
+          "math": 90,
+          "art": 75,
+          "music": 82
+        },
+        "events": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ]
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "ok": true
+        }
+      }
+    }
+  ]
+}
