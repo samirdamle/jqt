@@ -1279,10 +1279,14 @@ export function inferOutput(compiled: CompiledQuery, inputShape?: JqtShape): Jqt
     bindings: new Map(),
   });
 
+  // A selected branch that may be MISSING returns null at the top level (ADR-0017).
+  const branchShape = (t: InferredType): JqtShape =>
+    t.optional ? joinShapes(t.shape, "null") : t.shape;
+
   // The matched branch: `=`, or the (narrowed) input itself when `=` is absent.
   let matched: JqtShape;
   if (compiled.transform) {
-    matched = inferExpr(compiled.transform, ctxFor(narrowedRoot)).shape;
+    matched = branchShape(inferExpr(compiled.transform, ctxFor(narrowedRoot)));
   } else {
     matched = inputShape !== undefined ? narrowedRoot.shape : "any";
   }
@@ -1290,7 +1294,7 @@ export function inferOutput(compiled: CompiledQuery, inputShape?: JqtShape): Jqt
     return matched;
   }
   // With `:`, non-matching documents produce the fallback instead (ADR-0011 §2).
-  return joinShapes(matched, inferExpr(compiled.fallback, ctxFor(rootType)).shape);
+  return joinShapes(matched, branchShape(inferExpr(compiled.fallback, ctxFor(rootType))));
 }
 
 export function inferOutputSchema(

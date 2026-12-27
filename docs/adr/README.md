@@ -20,5 +20,6 @@ This directory records JQT's accepted architectural and language-specification d
 | [ADR-0014](0014-shorthand-operators-and-optional-as.md) | Shorthand Operators `+`, `??`, `\|>`, Optional `as` and Optional `input` | Accepted | §6, §8; extends ADR-0012 §4 discrimination |
 | [ADR-0015](0015-recursive-descent.md) | Recursive Descent (`..`) in Reference Paths | Accepted | §10.5; extends spec `01` §4 path grammar |
 | [ADR-0016](0016-text-number-date-and-collection-functions.md) | Text, Number Formatting, Date and Collection Functions | Accepted | §7; extends spec `03` (17 Core + 53 Standard) |
+| [ADR-0017](0017-top-level-missing-result-is-null.md) | A Missing Top-Level Result Is `null` | Accepted | §10.1; amends ADR-0011 §2 |
 
 Source interview: [`docs/interviews/2026-12-19-section-13-design-interview.md`](../interviews/2026-12-19-section-13-design-interview.md).

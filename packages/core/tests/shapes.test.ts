@@ -936,3 +936,24 @@ describe("inferOutput for .. descendant paths (ADR-0015)", () => {
     expect(infer({ "=": "@store..nope" })).toEqual(["any"]);
   });
 });
+
+describe("top-level MISSING result inference (ADR-0017)", () => {
+  it("infers null for a branch that may be MISSING", () => {
+    const input: JqtShape = { "email?": "string", name: "string", tags: ["string"] };
+    expect(inferOutput(compile({ "=": "@email" }), input)).toBe("string|null");
+    expect(inferOutput(compile({ "=": "@name" }), input)).toBe("string");
+    expect(inferOutput(compile({ "=": { $last: "@tags" } }), input)).toBe("string|null");
+    expect(
+      inferOutput(compile({ "?": { name: { "==": "x" } }, "=": "@name", ":": "@email" }), input),
+    ).toBe("string|null");
+  });
+
+  it("rejects a non-null $out when the result may be MISSING", () => {
+    expect(() => compile({ "=": "@email" }, { in: { "email?": "string" }, out: "string" })).toThrow(
+      JqtError,
+    );
+    expect(() =>
+      compile({ "=": "@email" }, { in: { "email?": "string" }, out: "string|null" }),
+    ).not.toThrow();
+  });
+});

@@ -492,11 +492,11 @@
       }
     },
     {
-      "id": "top-transform-missing-is-no-match",
-      "title": "Treat a missing top-level result as no match",
-      "description": "At the top level, a result of MISSING is the non-match sentinel",
+      "id": "top-transform-missing-is-null",
+      "title": "Return null for a missing top-level result",
+      "description": "When the selected = evaluates to MISSING, the result is null, not a non-match",
       "category": "conditionals-symbols",
-      "specRef": "ADR-0011 §2",
+      "specRef": "ADR-0017 §1",
       "mode": "strict",
       "execution": "document",
       "query": {
@@ -507,7 +507,83 @@
         "age": 36
       },
       "expected": {
+        "kind": "match",
+        "output": null
+      }
+    },
+    {
+      "id": "top-fallback-missing-is-null",
+      "title": "Return null for a missing else result",
+      "description": "When ? fails and : evaluates to MISSING, the result is null",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0017 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "age": {
+            ">": 40
+          }
+        },
+        "=": "@name",
+        ":": "@email"
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": null
+      }
+    },
+    {
+      "id": "top-failed-query-is-no-match",
+      "title": "Keep no match for a failed query",
+      "description": "A failed ? without : is still the non-match sentinel",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0017 §1",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "?": {
+          "age": {
+            ">": 40
+          }
+        },
+        "=": "@name"
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
         "kind": "noMatch"
+      }
+    },
+    {
+      "id": "top-missing-field-still-omitted",
+      "title": "Drop missing fields inside the result",
+      "description": "Only the whole result becomes null; a MISSING field inside it is still omitted",
+      "category": "conditionals-symbols",
+      "specRef": "ADR-0017 §2; ADR-0004",
+      "mode": "strict",
+      "execution": "document",
+      "query": {
+        "=": {
+          "name": "@name",
+          "email": "@email"
+        }
+      },
+      "input": {
+        "name": "Ada",
+        "age": 36
+      },
+      "expected": {
+        "kind": "match",
+        "output": {
+          "name": "Ada"
+        }
       }
     },
     {

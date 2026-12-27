@@ -57,7 +57,7 @@ For self-similarity, the top-level document grammar equals the conditional gramm
 - Without `":"`, a non-matching document returns the non-match sentinel as today (ADR-0005). Batch and stream adapters drop it.
 - With `":"`, a non-matching document returns the value of `":"` instead, so no record is dropped. (Confirmed by the reviewer on 2026-12-26.)
 
-The only difference between the two levels is what "no result" means: the **non-match sentinel** at the top level, and **`MISSING`** inside an expression.
+The only difference between the two levels is what "no result" means: the **non-match sentinel** at the top level, and **`MISSING`** inside an expression. *(Amended by [ADR-0017](0017-top-level-missing-result-is-null.md): at the top level, only a failed `?` without `:` is the non-match sentinel; a selected branch that evaluates to `MISSING` returns `null`.)*
 
 ### 3. One path rule for predicates
 

@@ -29,7 +29,7 @@ ElseMember     ::= '":"' ":" Expression                              (* requires
 6. Omitting `=` returns matched documents unchanged (immutable deep copy).
 7. The value of `=` is any `Expression` (§3): an object, array, string, number, boolean or `null`.
 8. The evaluator runs `?` first. If `?` returns `true`, the result is `=` (or the input when `=` is absent). If `?` returns `false`, the result is `:` when present; otherwise `=` `MUST NOT` execute and evaluation returns the non-match sentinel (see [ADR-0005](../adr/0005-stdlib-extensions-and-execution-model.md)).
-9. At the top level, "no result" is the non-match sentinel: if the selected `=` or `:` expression evaluates to `MISSING` (ADR-0004), evaluation returns the non-match sentinel, and batch and stream adapters drop it.
+9. At the top level, only a failed `?` without `:` gives the non-match sentinel, which batch and stream adapters drop. If the selected `=` or `:` expression evaluates to `MISSING` (ADR-0004), the result is `null` and the document matches ([ADR-0017](../adr/0017-top-level-missing-result-is-null.md)).
 
 ---
 

@@ -25,12 +25,12 @@ For each case in `cases/*.json`:
 3. Execute `query` against `input` under `execution` mode (`"document"` or `"batch"`).
 4. Compare the result against `expected`:
    - `{"kind": "match", "output": <json>}` — assert deep structural equality (object key order ignored; `-0 === +0`).
-   - `{"kind": "noMatch"}` — valid only for `"document"` execution, when `?` returns `false` and there is no `:`, or when the top-level result is `MISSING`.
+   - `{"kind": "noMatch"}` — valid only for `"document"` execution, when `?` returns `false` and there is no `:`. A selected `=` or `:` that evaluates to `MISSING` is `{"kind": "match", "output": null}` ([ADR-0017](../docs/adr/0017-top-level-missing-result-is-null.md)).
    - `{"kind": "error", "code": "...", "phase": "...", "path"?: "..."}` — assert exact `code` and `phase` (and `path` if specified).
 
 ## Quality Rules
 
 - **Deterministic:** Zero wall-clock time, randomness, or object key-order assumptions.
-- **Purposeful:** Every language ADR (`0001`–`0005`, `0009`, `0011`–`0016`) has positive, boundary, and negative/error cases.
+- **Purposeful:** Every language ADR (`0001`–`0005`, `0009`, `0011`–`0017`) has positive, boundary, and negative/error cases.
 - **Coverage target:** Implementations `MUST` target at least **80% test coverage**, combining this E2E conformance suite with focused unit and regression tests. Avoid tautological or flaky tests.
 - **Zero-drift reuse:** The GitHub Pages playground ([`docs/adr/0006-demo-site-architecture.md`](../docs/adr/0006-demo-site-architecture.md)) loads example cards directly from `cases/*.json`.

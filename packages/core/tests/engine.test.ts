@@ -739,3 +739,22 @@ describe("recursive descent (ADR-0015)", () => {
     expect(result).toMatchObject({ output: [1] });
   });
 });
+
+describe("top-level MISSING result (ADR-0017)", () => {
+  const q = compile({ "?": { age: { ">": 18 } }, "=": "@email", ":": "@nick" });
+
+  it("returns null for a missing branch and noMatch only for a failed query", () => {
+    expect(evaluate(q, { age: 30 })).toMatchObject({ kind: "match", output: null });
+    expect(evaluate(q, { age: 10 })).toMatchObject({ kind: "match", output: null });
+    const noElse = compile({ "?": { age: { ">": 18 } }, "=": "@email" });
+    expect(evaluate(noElse, { age: 10 }).kind).toBe("noMatch");
+  });
+
+  it("keeps null in batch and stream output", async () => {
+    const docs = [{ age: 30, email: "a@x" }, { age: 30 }];
+    expect(evaluateMany(q, docs)).toEqual(["a@x", null]);
+    const out: unknown[] = [];
+    for await (const v of evaluateStream(q, docs)) out.push(v);
+    expect(out).toEqual(["a@x", null]);
+  });
+});

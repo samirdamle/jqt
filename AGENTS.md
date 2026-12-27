@@ -2,7 +2,7 @@
 
 **JQT** (JSON Query Transformer, pronounced "Jacket") is a declarative, JSON-native language for querying and transforming JSON documents.
 
-**Current status:** v1 is implemented. The `pnpm` workspace contains `@jqt/core` (engine), `@jqt/cli`, and `@jqt/playground` (GitHub Pages Web Worker demo). Specs (`docs/spec/`), ADRs (`0001`–`0016`), and the JSON conformance suite (`conformance/`, 194 cases including the opt-in `$stats` pack) are settled. ADR-0011–0013 set the current symbols: `=` transform, `:` else, `...` spread, `==` equality, `&&` / `||`, and `$cases` instead of `$if`. ADR-0014 adds the `+`, `??` and `|>` operators and makes loop `as` and `input` optional. ADR-0015 adds `..` (search at any depth) to reference paths. ADR-0016 adds text, number-formatting, date and collection functions (`$split`, `$trim`, `$formatNumber`, `$formatDate`, `$dateAdd`, `$keys`, `$slice` and more; 17 Core + 53 Standard). `pnpm check` passes with coverage above 80%.
+**Current status:** v1 is implemented. The `pnpm` workspace contains `@jqt/core` (engine), `@jqt/cli`, and `@jqt/playground` (GitHub Pages Web Worker demo). Specs (`docs/spec/`), ADRs (`0001`–`0017`), and the JSON conformance suite (`conformance/`, 197 cases including the opt-in `$stats` pack) are settled. ADR-0011–0013 set the current symbols: `=` transform, `:` else, `...` spread, `==` equality, `&&` / `||`, and `$cases` instead of `$if`. ADR-0014 adds the `+`, `??` and `|>` operators and makes loop `as` and `input` optional. ADR-0015 adds `..` (search at any depth) to reference paths. ADR-0016 adds text, number-formatting, date and collection functions (`$split`, `$trim`, `$formatNumber`, `$formatDate`, `$dateAdd`, `$keys`, `$slice` and more; 17 Core + 53 Standard). ADR-0017 makes a missing top-level result `null`; only a failed `?` without `:` is a non-match. `pnpm check` passes with coverage above 80%.
 
 ## Context Pointers
 
@@ -12,7 +12,7 @@ Read the relevant section of [`docs/plans/jqt-proposal.md`](docs/plans/jqt-propo
 - **Standard library and Lodash** (categories, compatibility caveats, mutation, security): read §7, then ADR-0016 and spec `03`.
 - **Arrays, scoping, and nested transforms** (`$map`, `$filter`, `$reduce`, `as` bindings): read §5.2 and §8.
 - **Edge cases** (missing vs. `null` vs. `false`, type coercion, copy behavior, errors, path grammar, execution model, purity): read §10.
-- **Settled design decisions (ADR-0001 through ADR-0016):** read [`docs/adr/README.md`](docs/adr/README.md).
+- **Settled design decisions (ADR-0001 through ADR-0017):** read [`docs/adr/README.md`](docs/adr/README.md).
 - **Formal v1 grammar, path EBNF, and JSON Schema:** read [`docs/spec/01-grammar-and-paths.md`](docs/spec/01-grammar-and-paths.md) and [`docs/spec/jqt-v1.schema.json`](docs/spec/jqt-v1.schema.json).
 - **Operator truth tables, `strict`/`lenient`, and error registry:** read [`docs/spec/02-operators-and-semantics.md`](docs/spec/02-operators-and-semantics.md).
 - **v1 standard library (`Core`/`Standard`) and extension contract:** read [`docs/spec/03-stdlib-v1.md`](docs/spec/03-stdlib-v1.md).

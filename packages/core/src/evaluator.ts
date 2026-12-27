@@ -746,8 +746,8 @@ export function evaluate(
     return traces ? { ...base, trace: traces } : base;
   };
 
-  // The document is a conditional over the root (ADR-0011 §2). "No result" at the top level is
-  // the non-match sentinel: a failed `?` without `:`, or a branch that evaluates to MISSING.
+  // The document is a conditional over the root (ADR-0011 §2). A failed `?` without `:` is the
+  // non-match sentinel; a selected branch that evaluates to MISSING returns null (ADR-0017).
   const scope = new Map<string, RuntimeValue>();
   const matched = compiled.query ? evalQuery(compiled.query, scope, doc, ctx) : true;
   let result: RuntimeValue;
@@ -760,10 +760,7 @@ export function evaluate(
   } else {
     return noMatch();
   }
-  if (result === MISSING) {
-    return noMatch();
-  }
-  const output: JsonValue = result;
+  const output: JsonValue = result === MISSING ? null : result;
 
   if (compiled.validateOutput && compiled.outputSchema) {
     const res = validateAgainstSchema(output, compiled.outputSchema, "$");
