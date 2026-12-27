@@ -1,6 +1,6 @@
 # ADR-0015: Recursive Descent (`..`) in Reference Paths
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Related ADRs:** [ADR-0001](0001-references-scoping-and-path-grammar.md), [ADR-0004](0004-missing-values-type-coercion-and-errors.md), [ADR-0008](0008-spec-v1-hardening-and-api-contract.md), [ADR-0010](0010-typed-contracts-and-shapes.md), [ADR-0011](0011-conditional-expressions-and-cases.md), [ADR-0014](0014-shorthand-operators-and-optional-as.md)
 
@@ -30,12 +30,12 @@ Here `@..price` would return the three product prices and also the shipping fee.
 
 ### 1. Syntax
 
-A **descendant segment** is `..` followed by a name or a quoted key:
+A **descendant segment** is `..` followed by a name, a quoted key, an index or a wildcard:
 
 ```ebnf
 Segment        ::= "." UnquotedName | BracketKey | IndexSegment | WildcardSegment
                  | DescendantSegment
-DescendantSegment ::= ".." UnquotedName | ".." BracketKey
+DescendantSegment ::= ".." UnquotedName | ".." BracketKey | ".." IndexSegment | ".." WildcardSegment
 ```
 
 | Path | Meaning |
@@ -45,21 +45,23 @@ DescendantSegment ::= ".." UnquotedName | ".." BracketKey
 | `@@..id` | Every `id` anywhere in the root document |
 | `@..["unit.price"]` | Every field named `unit.price` |
 | `@store..books[*].title` | The titles of every `books` array under `store` |
+| `@..[0]` | Element 0 of every array at any depth |
+| `@store..[*]` | Every value at any depth under `store` |
 
 1. `..` may appear anywhere a segment may, including first (`@..price`) and more than once (`@..order..sku`).
-2. `..[*]` (every descendant value) and `..[n]` are **not** part of this decision. They are the most expensive and least targeted forms, and can be added later.
+2. `..[*]` and `..[n]` follow RFC 9535. `X..[n]` takes element `n` of every array visited. `X..[*]` takes every child of every visited value, so it lists every value nested in `X`: the children of `X` first, then the children of its first child, and so on (§3). `n` follows the index rules of spec `01` §4: no negative indexes or leading zeros. `..*` without brackets is not accepted, because JQT spells the wildcard `[*]`.
 3. `..` is valid in references (`@`, `@@`, `@alias`) in expressions and in bare and `@` predicate keys (`"..price"`, `"@store..price"`).
-4. `..` is **not** valid in `PathString`s that address a fixed location: spread paths in `"..."`, their rename destinations, and `$get`'s `path`. These raise `INVALID_PATH` (`phase: "parse"`).
-5. `...` (three dots) is never parsed as a path; it stays the spread key (ADR-0012). Four or more consecutive dots raise `INVALID_PATH`.
+4. `..` is **not** valid in `PathString`s that address a fixed location: spread paths in `"..."` and their rename destinations (`INVALID_PATH`, `phase: "parse"`), and `$get`'s `path` (`INVALID_PATH`, `phase: "eval"`).
+5. Three or more consecutive dots in a path (`@a...b`), and a path ending in `..`, raise `INVALID_PATH`. The `"..."` spread key in object literals is not a path and is unaffected (ADR-0012).
 
 ### 2. What it selects
 
-`X..name` visits `X` and every value nested inside it, and collects the `name` field of each visited object that has one. This is RFC 9535's descendant segment.
+`X..name` visits `X` and every value nested inside it, and collects the `name` field of each visited object that has one. `..["key"]`, `..[n]` and `..[*]` work the same way with their selector. This is RFC 9535's descendant segment.
 
 1. **The starting value counts:** `@..price` includes the current item's own `price`.
 2. **Matches can nest:** in `{"a": {"a": 1}}`, `@..a` returns `[{"a": 1}, 1]`. An outer match comes before the matches inside it.
 3. **Only objects have fields:** arrays are walked through but never matched by name. Scalars and `null` end the walk on that branch.
-4. **The result is always an array**, like `[*]`: `[]` when nothing matches, never `MISSING`. A missing or scalar starting value also gives `[]`. `..` never raises `TYPE_ERROR`.
+4. **The result is an array**, like `[*]`: `[]` when nothing matches, including when the starting value is a scalar or `null`. As with `[*]`, a `MISSING` starting value (for example `@nothing..price`) gives `MISSING`, so an output key is omitted. `..` never raises `TYPE_ERROR`.
 5. **Segments after `..name` apply to each match and flatten**, as after `[*]` (spec `01` §4 rule 4): `@..book.title` drops books without a `title`.
 
 ### 3. Order: input order, as in jq
@@ -85,7 +87,8 @@ An option to visit keys in sorted (code point) order, which would be identical e
 
 1. With an input shape, `X..name` infers an array of the join of every `name` field reachable in the shape of `X`, for example `["number"]`.
 2. If no reachable object shape declares `name` and none is open (`"*"` or `any`), the compiler emits an `UNKNOWN_INPUT_PATH` warning, as for an unknown plain path.
-3. If more than one reachable field is named `name`, the compiler emits a new **`AMBIGUOUS_DESCENT`** warning listing their paths, so accidental matches like the shipping fee are visible at compile time. Warnings never block evaluation.
+3. `..[n]` and `..[*]` infer an array of the join of every reachable array element, or of every reachable value, respectively. Open shapes make the element `any`.
+4. If more than one reachable field is named `name`, the compiler emits a new **`AMBIGUOUS_DESCENT`** warning listing their paths, so accidental matches like the shipping fee are visible at compile time. Warnings never block evaluation.
 
 ### 6. Guidance
 
@@ -94,10 +97,9 @@ The spec and README recommend starting the search from the narrowest known path 
 ## Questions Resolved in Review
 
 1. **Order (§3):** input order is the default, as in jq. A sorted-order option is deferred.
+2. **Scope (§1 rule 2):** `..[*]` and `..[n]` are included, with RFC 9535 semantics.
 
-## Open Questions for the Reviewer
 
-1. **Scope (§1 rule 2):** is leaving out `..[*]` and `..[n]` right for now?
 
 ## Alternatives Considered
 

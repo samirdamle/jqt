@@ -253,7 +253,7 @@ Per [ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md), media type is
 
 1. **Deterministic `maxSteps` accounting:** Increment the step counter by `1` for each:
    - AST node evaluation (query operator, comparison, expression, literal, object field).
-   - Path segment hop (dot, index, wildcard step).
+   - Path segment hop (dot, index, wildcard step), and each value visited by a `..` descendant segment ([ADR-0015](../adr/0015-recursive-descent.md)).
    - Loop iteration (`$map`, `$filter`, `$reduce`, `$some`, `$every`, `$none`, `$groupBy`, `$keyBy`, `$countBy`, `$uniqBy`, `$sortBy`, `$orderBy`, `$find`), and each `$cases` branch tested.
    - A conditional expression is one AST node; only its selected branch adds further steps.
    - An operator expression (`+`, `??`, `|>`) is one AST node plus the steps of the operands it evaluates.

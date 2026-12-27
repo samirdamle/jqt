@@ -152,7 +152,8 @@ export type PackName = "stats";
 
 export type ContractSchema = JqtShape | JsonObject;
 
-export type DiagnosticCode = "UNKNOWN_INPUT_PATH" | "UNSUPPORTED_SCHEMA_KEYWORD";
+export type DiagnosticCode =
+  "UNKNOWN_INPUT_PATH" | "UNSUPPORTED_SCHEMA_KEYWORD" | "AMBIGUOUS_DESCENT";
 
 export interface Diagnostic {
   readonly code: DiagnosticCode;

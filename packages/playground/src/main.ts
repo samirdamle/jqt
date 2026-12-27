@@ -45,6 +45,7 @@ const GALLERY_FILTERS = [
   { id: "stats-pack", label: formatCategoryLabel("stats-pack") },
   { id: "conditionals-symbols", label: formatCategoryLabel("conditionals-symbols") },
   { id: "shorthand-operators", label: formatCategoryLabel("shorthand-operators") },
+  { id: "recursive-descent", label: formatCategoryLabel("recursive-descent") },
   { id: "errors", label: "Errors" },
 ];
 

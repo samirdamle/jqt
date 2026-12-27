@@ -253,6 +253,7 @@ export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   "extensions-budgets": "Extensions & Limits",
   "conditionals-symbols": "Conditionals",
   "shorthand-operators": "Shorthand",
+  "recursive-descent": "Deep search",
 };
 
 export const SHORT_LABELS: Readonly<Record<string, string>> = {
@@ -347,6 +348,12 @@ export const SHORT_LABELS: Readonly<Record<string, string>> = {
   "pipe-filter-sort-map": "|> pipeline",
   "loop-without-as": "Loop without as",
   "loop-input-defaults-to-current": "Loop over @",
+
+  "descent-name-anywhere": "..price anywhere",
+  "descent-scoped": "Scoped ..",
+  "descent-wildcard": "..[*] every value",
+  "descent-index": "..[0]",
+  "descent-in-predicate": ".. in a condition",
 };
 
 export function formatShortLabel(tc: Pick<GalleryCase, "id" | "title">): string {

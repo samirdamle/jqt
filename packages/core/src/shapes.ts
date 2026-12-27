@@ -1,5 +1,5 @@
 import { jqtError } from "./errors.js";
-import { type PathSegment, parsePath } from "./path.js";
+import { type PathSegment, type PathSelector, parsePath } from "./path.js";
 import type { CompiledQuery, ConditionalAst, ExprAst, QueryAst } from "./types.js";
 import {
   assertSafeKey,
@@ -63,6 +63,7 @@ interface InferCtx {
 
 const ANY_REQ: InferredType = { shape: "any", optional: false };
 const ANY_OPT: InferredType = { shape: "any", optional: true };
+const ANY_REQ_OF = (shape: JqtShape): InferredType => ({ shape, optional: false });
 
 const STATS_DESCRIBE_SHAPE: ShapeObject = {
   count: "number",
@@ -546,6 +547,71 @@ function cloneFields(shape: JqtShape): Map<string, InferredType> {
   return getObjectEntries(shape).fields;
 }
 
+/** A field or element that a `..` segment can reach in a shape (ADR-0015 §5). */
+export interface DescentMatch {
+  readonly shape: JqtShape;
+  /** Where the match is, relative to the starting shape, for example `store.books[*].price`. */
+  readonly where: string;
+  /** False for a match through a `"*"` wildcard field. */
+  readonly exact: boolean;
+}
+
+/**
+ * Every shape a `..` selector can reach from `base`. `open` is true when an `any` or `"*"` shape
+ * means more matches are possible; `element` joins every match (and `any` when open).
+ */
+export function descendShape(
+  base: JqtShape,
+  selector: PathSelector,
+): { matches: DescentMatch[]; open: boolean; element: JqtShape } {
+  const matches: DescentMatch[] = [];
+  let open = false;
+  const join = (prefix: string, name: string) => (prefix === "" ? name : `${prefix}.${name}`);
+  const visit = (shape: JqtShape, where: string): void => {
+    if (isArrayShape(shape)) {
+      const elem = shape[0];
+      if (selector.kind === "wildcard")
+        matches.push({ shape: elem, where: `${where}[*]`, exact: true });
+      if (selector.kind === "index") {
+        matches.push({ shape: elem, where: `${where}[${selector.index}]`, exact: true });
+      }
+      visit(elem, `${where}[*]`);
+      return;
+    }
+    if (isPlainShapeObject(shape)) {
+      const { fields, wildcard } = getObjectEntries(shape);
+      for (const [name, t] of fields) {
+        if (selector.kind === "wildcard" || (selector.kind === "key" && selector.key === name)) {
+          matches.push({ shape: t.shape, where: join(where, name), exact: true });
+        }
+      }
+      if (wildcard) {
+        open = true;
+        if (selector.kind !== "index") {
+          matches.push({ shape: wildcard.shape, where: join(where, "*"), exact: false });
+        }
+      }
+      for (const [name, t] of fields) visit(t.shape, join(where, name));
+      if (wildcard) visit(wildcard.shape, join(where, "*"));
+      return;
+    }
+    if (isScalarShape(shape) && shape.split("|").includes("any")) open = true;
+  };
+  visit(base, "");
+  let element: JqtShape | undefined = open ? "any" : undefined;
+  for (const m of matches) element = element === undefined ? m.shape : joinShapes(element, m.shape);
+  return { matches, open, element: element ?? "any" };
+}
+
+/**
+ * The array type of a nodelist whose items were read with `rest`. Nested `[*]` / `..` results
+ * flatten (spec 01 §4 rule 4), so an inner array type is already the whole list.
+ */
+export function flattenNodelist(itemShape: JqtShape, rest: readonly PathSegment[]): JqtShape {
+  const nested = rest.some((s) => s.kind === "wildcard" || s.kind === "descendant");
+  return nested && isArrayShape(itemShape) ? itemShape : [itemShape];
+}
+
 function readPathFromType(base: InferredType, segments: readonly PathSegment[]): InferredType {
   let curr: InferredType = base;
   for (let i = 0; i < segments.length; i++) {
@@ -574,6 +640,14 @@ function readPathFromType(base: InferredType, segments: readonly PathSegment[]):
       }
       continue;
     }
+    if (seg.kind === "descendant") {
+      // ADR-0015 §2: always an array of every match; later segments apply to each match.
+      const { element } = descendShape(curr.shape, seg.selector);
+      const rest = segments.slice(i + 1);
+      if (rest.length === 0) return { shape: [element], optional: curr.optional };
+      const mapped = readPathFromType(ANY_REQ_OF(element), rest).shape;
+      return { shape: flattenNodelist(mapped, rest), optional: curr.optional };
+    }
     // wildcard [*]
     if (isArrayShape(curr.shape)) {
       const rest = segments.slice(i + 1);
@@ -581,7 +655,7 @@ function readPathFromType(base: InferredType, segments: readonly PathSegment[]):
         return { shape: curr.shape, optional: curr.optional };
       }
       const mapped = readPathFromType({ shape: curr.shape[0], optional: false }, rest);
-      return { shape: [mapped.shape], optional: curr.optional };
+      return { shape: flattenNodelist(mapped.shape, rest), optional: curr.optional };
     }
     return ANY_OPT;
   }
