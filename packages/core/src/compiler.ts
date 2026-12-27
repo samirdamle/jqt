@@ -59,6 +59,8 @@ const RENAMED_LOGICAL_OPS: ReadonlyMap<string, string> = new Map([
 ]);
 const CONDITIONAL_KEYS = new Set(["?", "=", ":"]);
 const SPREAD_KEY = "...";
+/** Operator keys in expression position (ADR-0014 §1). */
+const OPERATOR_KEYS = new Set(["+", "??", "|>"]);
 const BY_FUNCTIONS = new Set([
   "$groupBy",
   "$keyBy",
@@ -125,6 +127,29 @@ function assertExactKeys(
       );
     }
   }
+}
+
+/**
+ * The `input` and `as` of a loop (ADR-0014 §5): `input` defaults to `@`, and without `as` the
+ * element is reachable only as the current item.
+ */
+function compileLoopHead(
+  argRaw: JsonObject,
+  scope: ReadonlySet<string>,
+  extensions: ExtensionRegistry,
+  packs: ReadonlySet<PackName>,
+  fnPath: string,
+): { input: ExprAst; asName: string | undefined; innerScope: ReadonlySet<string> } {
+  const input = compileExpr(
+    hasOwn(argRaw, "input") ? argRaw.input : "@",
+    scope,
+    extensions,
+    packs,
+    `${fnPath}.input`,
+  );
+  const asName = hasOwn(argRaw, "as") ? validateIdentifier(argRaw.as, `${fnPath}.as`) : undefined;
+  const innerScope = asName === undefined ? scope : addBinding(scope, asName, `${fnPath}.as`);
+  return { input, asName, innerScope };
 }
 
 function compileLiteralValue(value: unknown, errPath: string): JsonValue {
@@ -252,12 +277,15 @@ function compileQuery(raw: unknown, scope: ReadonlySet<string>, errPath: string)
             "SCHEMA_ERROR",
             "validate",
             opErrPath,
-            `${typedOp} requires { as, where }`,
+            `${typedOp} requires { as?, where }`,
           );
         }
-        assertExactKeys(rhsRaw, ["as", "where"], [], opErrPath);
-        const asName = validateIdentifier(rhsRaw.as, `${opErrPath}.as`);
-        const innerScope = addBinding(scope, asName, `${opErrPath}.as`);
+        assertExactKeys(rhsRaw, ["where"], ["as"], opErrPath);
+        const asName = hasOwn(rhsRaw, "as")
+          ? validateIdentifier(rhsRaw.as, `${opErrPath}.as`)
+          : undefined;
+        const innerScope =
+          asName === undefined ? scope : addBinding(scope, asName, `${opErrPath}.as`);
         const where = compileQuery(rhsRaw.where, innerScope, `${opErrPath}.where`);
         return {
           op: typedOp,
@@ -544,24 +572,37 @@ function compileExpr(
 
     if (fnName === "$map") {
       if (!isPlainObject(argRaw)) {
-        throw jqtError("SCHEMA_ERROR", "validate", fnPath, "$map requires { input, as, value }");
+        throw jqtError("SCHEMA_ERROR", "validate", fnPath, "$map requires { input?, as?, value }");
       }
-      assertExactKeys(argRaw, ["input", "as", "value"], [], fnPath);
-      const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
-      const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
-      const innerScope = addBinding(scope, asName, `${fnPath}.as`);
+      assertExactKeys(argRaw, ["value"], ["input", "as"], fnPath);
+      const { input, asName, innerScope } = compileLoopHead(
+        argRaw,
+        scope,
+        extensions,
+        packs,
+        fnPath,
+      );
       const value = compileExpr(argRaw.value, innerScope, extensions, packs, `${fnPath}.value`);
       return { kind: "map", input, as: asName, value, errPath: fnPath };
     }
 
     if (fnName === "$filter") {
       if (!isPlainObject(argRaw)) {
-        throw jqtError("SCHEMA_ERROR", "validate", fnPath, "$filter requires { input, as, where }");
+        throw jqtError(
+          "SCHEMA_ERROR",
+          "validate",
+          fnPath,
+          "$filter requires { input?, as?, where }",
+        );
       }
-      assertExactKeys(argRaw, ["input", "as", "where"], [], fnPath);
-      const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
-      const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
-      const innerScope = addBinding(scope, asName, `${fnPath}.as`);
+      assertExactKeys(argRaw, ["where"], ["input", "as"], fnPath);
+      const { input, asName, innerScope } = compileLoopHead(
+        argRaw,
+        scope,
+        extensions,
+        packs,
+        fnPath,
+      );
       const where = compileQuery(argRaw.where, innerScope, `${fnPath}.where`);
       return { kind: "filter", input, as: asName, where, errPath: fnPath };
     }
@@ -572,14 +613,17 @@ function compileExpr(
           "SCHEMA_ERROR",
           "validate",
           fnPath,
-          "$reduce requires { input, as, acc, initial, value }",
+          "$reduce requires { input?, as?, acc, initial, value }",
         );
       }
-      assertExactKeys(argRaw, ["input", "as", "acc", "initial", "value"], [], fnPath);
-      const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
+      assertExactKeys(argRaw, ["acc", "initial", "value"], ["input", "as"], fnPath);
       const initial = compileExpr(argRaw.initial, scope, extensions, packs, `${fnPath}.initial`);
-      const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
       const accName = validateIdentifier(argRaw.acc, `${fnPath}.acc`);
+      const {
+        input,
+        asName,
+        innerScope: withAs,
+      } = compileLoopHead(argRaw, scope, extensions, packs, fnPath);
       if (asName === accName) {
         throw jqtError(
           "SHADOWED_BINDING",
@@ -588,7 +632,6 @@ function compileExpr(
           '"acc" must differ from "as"',
         );
       }
-      const withAs = addBinding(scope, asName, `${fnPath}.as`);
       const innerScope = addBinding(withAs, accName, `${fnPath}.acc`);
       const value = compileExpr(argRaw.value, innerScope, extensions, packs, `${fnPath}.value`);
       return { kind: "reduce", input, as: asName, acc: accName, initial, value, errPath: fnPath };
@@ -600,14 +643,18 @@ function compileExpr(
           "SCHEMA_ERROR",
           "validate",
           fnPath,
-          `${fnName} requires { input, as, key${fnName === "$orderBy" ? ", direction?" : ""} }`,
+          `${fnName} requires { input?, as?, key${fnName === "$orderBy" ? ", direction?" : ""} }`,
         );
       }
-      const opt = fnName === "$orderBy" ? ["direction"] : [];
-      assertExactKeys(argRaw, ["input", "as", "key"], opt, fnPath);
-      const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
-      const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
-      const innerScope = addBinding(scope, asName, `${fnPath}.as`);
+      const opt = fnName === "$orderBy" ? ["input", "as", "direction"] : ["input", "as"];
+      assertExactKeys(argRaw, ["key"], opt, fnPath);
+      const { input, asName, innerScope } = compileLoopHead(
+        argRaw,
+        scope,
+        extensions,
+        packs,
+        fnPath,
+      );
       const key = compileExpr(argRaw.key, innerScope, extensions, packs, `${fnPath}.key`);
       const direction =
         fnName === "$orderBy" && hasOwn(argRaw, "direction")
@@ -626,12 +673,16 @@ function compileExpr(
 
     if (fnName === "$find") {
       if (!isPlainObject(argRaw)) {
-        throw jqtError("SCHEMA_ERROR", "validate", fnPath, "$find requires { input, as, where }");
+        throw jqtError("SCHEMA_ERROR", "validate", fnPath, "$find requires { input?, as?, where }");
       }
-      assertExactKeys(argRaw, ["input", "as", "where"], [], fnPath);
-      const input = compileExpr(argRaw.input, scope, extensions, packs, `${fnPath}.input`);
-      const asName = validateIdentifier(argRaw.as, `${fnPath}.as`);
-      const innerScope = addBinding(scope, asName, `${fnPath}.as`);
+      assertExactKeys(argRaw, ["where"], ["input", "as"], fnPath);
+      const { input, asName, innerScope } = compileLoopHead(
+        argRaw,
+        scope,
+        extensions,
+        packs,
+        fnPath,
+      );
       const where = compileQuery(argRaw.where, innerScope, `${fnPath}.where`);
       return { kind: "find", input, as: asName, where, errPath: fnPath };
     }
@@ -649,6 +700,12 @@ function compileExpr(
       arg: compileExpr(argRaw, scope, extensions, packs, fnPath),
       errPath: fnPath,
     };
+  }
+
+  // ADR-0014 §1: "+", "??" or "|>" makes an operator expression.
+  const opKey = keys.find((k) => OPERATOR_KEYS.has(k));
+  if (opKey !== undefined) {
+    return compileOperator(raw, opKey, keys, scope, extensions, packs, errPath);
   }
 
   // ADR-0012 §4: any of "?", "=", ":" makes a conditional expression.
@@ -681,6 +738,57 @@ function compileExpr(
     });
   }
   return { kind: "object", spread, entries, errPath };
+}
+
+/** Compiles `{"+": [...]}`, `{"??": [...]}` or `{"|>": [...]}` (ADR-0014 §1–§4). */
+function compileOperator(
+  raw: JsonObject,
+  opKey: string,
+  keys: readonly string[],
+  scope: ReadonlySet<string>,
+  extensions: ExtensionRegistry,
+  packs: ReadonlySet<PackName>,
+  errPath: string,
+): ExprAst {
+  const opPath = `${errPath}["${opKey}"]`;
+  if (keys.length !== 1) {
+    const extra = keys.find((k) => k !== opKey) as string;
+    throw jqtError(
+      "SCHEMA_ERROR",
+      "validate",
+      `${errPath}.${extra}`,
+      `Operator "${opKey}" cannot be combined with other keys`,
+    );
+  }
+  const operandsRaw = raw[opKey];
+  if (!Array.isArray(operandsRaw)) {
+    throw jqtError("SCHEMA_ERROR", "validate", opPath, `"${opKey}" requires an array of operands`);
+  }
+  const minOperands = opKey === "??" ? 1 : 2;
+  if (operandsRaw.length < minOperands) {
+    throw jqtError(
+      "ARITY_ERROR",
+      "validate",
+      opPath,
+      opKey === "|>"
+        ? '"|>" requires a value and at least one step'
+        : `"${opKey}" requires at least ${minOperands} operand${minOperands === 1 ? "" : "s"}`,
+    );
+  }
+  const items = operandsRaw.map((el, i) =>
+    compileExpr(el, scope, extensions, packs, `${opPath}[${i}]`),
+  );
+  if (opKey === "??") {
+    // Same semantics as $coalesce (ADR-0014 §3).
+    return {
+      kind: "call",
+      name: "$coalesce",
+      arg: { kind: "array", items, errPath: opPath },
+      errPath: opPath,
+    };
+  }
+  if (opKey === "+") return { kind: "plus", items, errPath: opPath };
+  return { kind: "pipe", head: items[0] as ExprAst, steps: items.slice(1), errPath: opPath };
 }
 
 /**

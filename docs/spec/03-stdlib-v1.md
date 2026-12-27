@@ -24,14 +24,14 @@
 |---|---|---|---|
 | `$literal` | `<json>` | `<json>` | Return value verbatim without `@` or `$` evaluation |
 | `$cases` | `Branch[]` (min 1) | `any \| MISSING` | First matching `{ "?", "=" }` branch; a final branch without `?` is the default |
-| `$coalesce` | `Expression[]` (min 1) | `any \| MISSING` | First value that is neither `MISSING` nor `null` |
+| `$coalesce` | `Expression[]` (min 1) | `any \| MISSING` | First value that is neither `MISSING` nor `null`; short form `??` |
 | `$get` | `{ input, path, default? }` | `any \| MISSING` | Read a path dynamically with optional fallback |
 | `$has` | `{ input, path }` | `boolean` | Test whether a path exists (distinguishes `MISSING` vs. `null`) |
 | `$set` | `{ input, path, value }` | `object` | Immutably return a copy with `path` set to `value` |
-| `$map` | `{ input, as, value }` | `array` | Transform each element of an array |
-| `$filter` | `{ input, as, where }` | `array` | Retain array elements matching predicate `where` |
-| `$reduce` | `{ input, as, acc, initial, value }` | `any` | Left-fold an array from `initial` into one value |
-| `$concat` | `Expression[]` (min 1) | `string` | Concatenate string values |
+| `$map` | `{ input?, as?, value }` | `array` | Transform each element of an array |
+| `$filter` | `{ input?, as?, where }` | `array` | Retain array elements matching predicate `where` |
+| `$reduce` | `{ input?, as?, acc, initial, value }` | `any` | Left-fold an array from `initial` into one value |
+| `$concat` | `Expression[]` (min 1) | `string` | Concatenate string values; see also `+` |
 | `$date` | `string \| number` | `string` | Parse ISO-8601/RFC-3339 string or epoch ms into UTC RFC 3339 |
 | `$number` | `number \| string \| boolean` | `number` | Explicitly convert to a finite JSON number |
 | `$string` | `any` | `string` | Explicitly convert a JSON value to a string |
@@ -41,6 +41,10 @@
 | `$mask` | `{ value, keepStart, keepEnd, mask? }` | `string` | Redact the middle of a string while keeping prefix/suffix |
 
 ### Detailed `Core` contracts and edge cases
+
+**Loop arguments** ([ADR-0014](../adr/0014-shorthand-operators-and-optional-as.md) §5): in `$map`, `$filter`, `$reduce`, `$find`, `$groupBy`, `$keyBy`, `$countBy`, `$uniqBy`, `$sortBy` and `$orderBy`, `input` is optional and defaults to `"@"`, and `as` is optional. Without `as`, the element is reachable as the current item. A non-array `input`, including a defaulted `@`, raises `TYPE_ERROR` (`strict`) or returns `MISSING` (`lenient`).
+
+**Operator short forms** (spec `01` §3.5): `??` is `$coalesce`; `+` covers `$add` (all numbers) and `$concat` (all strings) and also concatenates arrays. They are expression forms, not functions, and are not counted here.
 
 1. **`$literal`**: Returns its argument verbatim. No `@` reference parsing, no `$` dispatch, and no `MISSING` omission inside its payload. Always succeeds.
 2. **`$cases`** ([ADR-0011](../adr/0011-conditional-expressions-and-cases.md) §6):
@@ -156,16 +160,16 @@
 
 | Function | Parameter form | Return | Edge cases & Lodash deviations |
 |---|---|---|---|
-| `$groupBy` | `{ input, as, key }` | `object` | Groups elements into arrays keyed by string `key` expression (non-string `key` → `TYPE_ERROR`; `FORBIDDEN_KEY` guarded). Empty `input` → `{}`. |
-| `$keyBy` | `{ input, as, key }` | `object` | Maps string `key` → last matching element (own-key safe, `FORBIDDEN_KEY` guarded). Empty `input` → `{}`. |
+| `$groupBy` | `{ input?, as?, key }` | `object` | Groups elements into arrays keyed by string `key` expression (non-string `key` → `TYPE_ERROR`; `FORBIDDEN_KEY` guarded). Empty `input` → `{}`. |
+| `$keyBy` | `{ input?, as?, key }` | `object` | Maps string `key` → last matching element (own-key safe, `FORBIDDEN_KEY` guarded). Empty `input` → `{}`. |
 | `$uniq` | `array` | `array` | Deduplicates preserving first occurrence using `deepEqual` (Lodash `_.uniq` uses SameValueZero reference equality for objects). |
-| `$uniqBy` | `{ input, as, key }` | `array` | Deduplicates by `deepEqual` on evaluated `key` expression, keeping first occurrence. |
-| `$sortBy` | `{ input, as, key }` | `array` | **Stable** ascending sort by homogeneous `number` or `string` `key`. Mixed types → `TYPE_ERROR` (`strict`) or deterministic rank `number < string < null < MISSING` (`lenient`). |
-| `$orderBy` | `{ input, as, key, direction? }` | `array` | Same as `$sortBy`, with `direction`: `"asc"` (default) or `"desc"`. Invalid direction → `SCHEMA_ERROR`. |
+| `$uniqBy` | `{ input?, as?, key }` | `array` | Deduplicates by `deepEqual` on evaluated `key` expression, keeping first occurrence. |
+| `$sortBy` | `{ input?, as?, key }` | `array` | **Stable** ascending sort by homogeneous `number` or `string` `key`. Mixed types → `TYPE_ERROR` (`strict`) or deterministic rank `number < string < null < MISSING` (`lenient`). |
+| `$orderBy` | `{ input?, as?, key, direction? }` | `array` | Same as `$sortBy`, with `direction`: `"asc"` (default) or `"desc"`. Invalid direction → `SCHEMA_ERROR`. |
 | `$flatten` | `{ input, depth? }` | `array` | Flattens arrays up to `depth` (default `1`, non-negative integer). Does not recursively unroll unbounded depth by default to prevent DoS. |
 | `$chunk` | `{ input, size }` | `array` | Splits array into chunks of positive integer `size` (`size <= 0` → `TYPE_ERROR`). Empty `input` → `[]`. |
 | `$compact` | `array` | `array` | **Major Lodash deviation:** Removes **`MISSING` and `null` only**. Preserves `false`, `0`, `""`, `[]`, and `{}`. |
-| `$find` | `{ input, as, where }` | `any \| MISSING` | Returns deep copy of first element matching `where`, or `MISSING` if none match. Short-circuits on match. |
+| `$find` | `{ input?, as?, where }` | `any \| MISSING` | Returns deep copy of first element matching `where`, or `MISSING` if none match. Short-circuits on match. |
 | `$includes` | `{ input, value }` | `boolean` | For arrays: `deepEqual` membership. For strings: case-sensitive substring (`value` must be string). Other types → `TYPE_ERROR`. |
 
 ### 3.4 Objects and Sizing (5)
@@ -176,7 +180,7 @@
 | `$omit` | `{ input, keys }` | `object` | Returns new object excluding listed own keys. Enforces `FORBIDDEN_KEY`. |
 | `$merge` | `object[]` (min 1) | `object` | **Immutable deep merge** left to right. Nested objects merge recursively; **arrays replace** (not merged by index, diverging from Lodash `_.merge`); `MISSING` values are skipped. Enforces `FORBIDDEN_KEY`. |
 | `$size` | `array \| object \| string` | `number` | Array length, own-key count, or Unicode code-point count. Other types / `MISSING` → `TYPE_ERROR`. |
-| `$countBy` | `{ input, as, key }` | `object` | Counts elements grouped by string `key` expression (own-key safe, `FORBIDDEN_KEY` guarded). Empty `input` → `{}`. |
+| `$countBy` | `{ input?, as?, key }` | `object` | Counts elements grouped by string `key` expression (own-key safe, `FORBIDDEN_KEY` guarded). Empty `input` → `{}`. |
 
 ---
 

@@ -44,6 +44,7 @@ const GALLERY_FILTERS = [
   { id: "stdlib", label: formatCategoryLabel("stdlib") },
   { id: "stats-pack", label: formatCategoryLabel("stats-pack") },
   { id: "conditionals-symbols", label: formatCategoryLabel("conditionals-symbols") },
+  { id: "shorthand-operators", label: formatCategoryLabel("shorthand-operators") },
   { id: "errors", label: "Errors" },
 ];
 

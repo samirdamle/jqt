@@ -153,7 +153,7 @@ Note: `""` is contained in every string (`"abc" $contains ""` is `true`).
 
 ## 8. Array Quantifiers (`$some`, `$every`, `$none`)
 
-Each quantifier takes `{"as": <Identifier>, "where": <ExprQuery>}` inside a `ComparisonObj` ([ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md)).
+Each quantifier takes `{"as"?: <Identifier>, "where": <ExprQuery>}` inside a `ComparisonObj` ([ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md)). `as` is optional; without it the element is reachable as the current item ([ADR-0014](../adr/0014-shorthand-operators-and-optional-as.md) §5).
 
 | LHS | `$some` | `$every` | `$none` |
 |---|---|---|---|
@@ -175,7 +175,7 @@ Inside every predicate, comparison RHS values starting with `@` resolve against 
 3. **`!` (NOT):** Evaluates its operand and negates `true` ↔ `false`.
 4. **Error propagation:** In `strict` mode, if an evaluated operand raises an error, `&&`, `||`, and `!` propagate that error immediately. `!` **never** converts an error into `true`.
 5. **Multiple entries in `ImplicitAnd` / `ComparisonObj`:** Evaluated left to right with the same short-circuit semantics as `&&`.
-6. **Not a value fallback:** Unlike JavaScript, `||` exists only inside predicates and combines conditions. To fall back between values, use `$coalesce`, which skips `MISSING` and `null` but keeps `false`, `0` and `""` (ADR-0004).
+6. **Not a value fallback:** Unlike JavaScript, `||` exists only inside predicates and combines conditions. To fall back between values, use `??` (or `$coalesce`), which skips `MISSING` and `null` but keeps `false`, `0` and `""` (ADR-0004).
 
 Short-circuit guarantee example (safe in `strict` mode even when `age` is a string if guarded by an earlier condition, or when checking `$exists` before downstream comparisons).
 
@@ -185,12 +185,14 @@ Short-circuit guarantee example (safe in `strict` mode even when `age` is a stri
 
 1. **Missing field in object output:** If an explicit output expression in an `ObjectExpr` evaluates to `MISSING`, that key is omitted from the output object (ADR-0004).
 2. **Missing value inside arrays:** Inside literal `ArrayExpr` (`[a, b]`), an element evaluating to `MISSING` is omitted (consistent with RFC 9535 nodelist behavior).
-3. **`$coalesce`:** Evaluates arguments left to right (short-circuiting on the first value that is neither `MISSING` nor `null`). Returns `MISSING` if every argument is `MISSING` or `null`. Full signature and edge cases are specified in `03-stdlib-v1.md` ([#5](https://github.com/samirdamle/jqt/issues/5)).
+3. **`$coalesce` / `??`:** Evaluates arguments left to right (short-circuiting on the first value that is neither `MISSING` nor `null`). Returns `MISSING` if every argument is `MISSING` or `null`. Full signature and edge cases are specified in `03-stdlib-v1.md` ([#5](https://github.com/samirdamle/jqt/issues/5)).
 4. **Conditional expressions (`{ "?", "=", ":" }`):** Evaluate `?` as a `Query` predicate against the current item. Evaluate **only** the selected branch: `=` (or the current item when `=` is absent) when `true`; `:` when `false`, or `MISSING` if `:` is absent. Unchosen branches do not throw errors or consume step budget. In `lenient` mode a predicate that raises a runtime error is `false`, so `:` is taken ([ADR-0011](../adr/0011-conditional-expressions-and-cases.md)).
 5. **`$cases`:** Tests branches in order and evaluates only the first matching branch; later branches are not evaluated. No match without a default yields `MISSING`.
 6. **Spread (`...`):** Copies from the current item before explicit sibling keys are evaluated; explicit keys replace spread values at the same key (spec `01` §3.4).
 7. **Top-level result:** The top-level document is a conditional over the root. A failed `?` without `:`, or a selected `=` / `:` that evaluates to `MISSING`, yields the non-match sentinel.
-8. **Number safety:** Arithmetic producing `NaN`, `Infinity`, or `-Infinity` raises `INVALID_NUMBER` (`strict`) or returns `MISSING` (`lenient`). Division by zero raises `DIVISION_BY_ZERO` (`strict`) or returns `MISSING` (`lenient`).
+8. **`+`:** Sums all-number operands, joins all-string operands, concatenates all-array operands. Any other mix, including `MISSING` or `null` operands, raises `TYPE_ERROR` (`strict`) or returns `MISSING` (`lenient`); there is no implicit conversion ([ADR-0014](../adr/0014-shorthand-operators-and-optional-as.md) §2).
+9. **`|>`:** Evaluates each step with the previous result as the current item and stops with `MISSING` as soon as a value is `MISSING` (spec `01` §3.5).
+10. **Number safety:** Arithmetic producing `NaN`, `Infinity`, or `-Infinity` raises `INVALID_NUMBER` (`strict`) or returns `MISSING` (`lenient`). Division by zero raises `DIVISION_BY_ZERO` (`strict`) or returns `MISSING` (`lenient`).
 
 ---
 
@@ -254,6 +256,7 @@ Per [ADR-0008](../adr/0008-spec-v1-hardening-and-api-contract.md), media type is
    - Path segment hop (dot, index, wildcard step).
    - Loop iteration (`$map`, `$filter`, `$reduce`, `$some`, `$every`, `$none`, `$groupBy`, `$keyBy`, `$countBy`, `$uniqBy`, `$sortBy`, `$orderBy`, `$find`), and each `$cases` branch tested.
    - A conditional expression is one AST node; only its selected branch adds further steps.
+   - An operator expression (`+`, `??`, `|>`) is one AST node plus the steps of the operands it evaluates.
    - Regex match attempt (`~`).
 2. **Compile-once API contract:**
    - `compile(query, options?) -> CompiledQuery` runs `parse` + `validate` + path parsing + RE2 regex compilation once and returns an immutable plan.

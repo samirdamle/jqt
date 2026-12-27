@@ -912,6 +912,9 @@ All 14 initial design questions (plus §10.2 type coercion) were settled on 2026
 | 19 | Predicate paths | In every predicate, a bare path reads the current item; `@` paths keep their ADR-0001 meaning | [ADR-0011](../adr/0011-conditional-expressions-and-cases.md) |
 | 20 | Logical operators | `&&` is AND (was `&`), `\|\|` is OR (was `\|`); single-character forms are rejected; `!` unchanged | [ADR-0013](../adr/0013-logical-and-or-symbols.md) |
 
+| 21 | Shorthand operators | `+` adds numbers or joins strings or arrays, never coercing; `??` is `$coalesce`; `\|>` pipes each result to the next step as `@`; operator keys are classified before conditionals | [ADR-0014](../adr/0014-shorthand-operators-and-optional-as.md) |
+| 22 | Optional loop arguments | `as` is optional in loops and quantifiers; loop `input` defaults to `@` | [ADR-0014](../adr/0014-shorthand-operators-and-optional-as.md) |
+
 Rows 1–14 record the original decisions in the symbols of their time. Under ADR-0012 and ADR-0013, read `>` as `=`, projection `=` as `...`, equality `=` as `==`, `&` as `&&`, and `|` as `||`.
 | Typed contracts | JQT Shapes (`$in`/`$out`) | Optional minimal JSON shapes lowering to Draft 2020-12 JSON Schema; inference + `compile()` options first; warn on unknown `$in` paths, `CONTRACT_ERROR` on `$out` mismatches, warnings in `diagnostics[]` | [ADR-0010](../adr/0010-typed-contracts-and-shapes.md) |
 

@@ -9,9 +9,9 @@
     { "name": "$get", "category": "Core", "group": "access", "paramForm": "object", "requiredArgs": ["input", "path"], "optionalArgs": ["default"], "returns": "any|MISSING", "pure": true, "deterministic": true },
     { "name": "$has", "category": "Core", "group": "access", "paramForm": "object", "requiredArgs": ["input", "path"], "returns": "boolean", "pure": true, "deterministic": true },
     { "name": "$set", "category": "Core", "group": "access", "paramForm": "object", "requiredArgs": ["input", "path", "value"], "returns": "object", "pure": true, "deterministic": true },
-    { "name": "$map", "category": "Core", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "as", "value"], "returns": "array", "pure": true, "deterministic": true },
-    { "name": "$filter", "category": "Core", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "as", "where"], "returns": "array", "pure": true, "deterministic": true },
-    { "name": "$reduce", "category": "Core", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "as", "acc", "initial", "value"], "returns": "any", "pure": true, "deterministic": true },
+    { "name": "$map", "category": "Core", "group": "collection", "paramForm": "object", "requiredArgs": ["value"], "optionalArgs": ["input", "as"], "returns": "array", "pure": true, "deterministic": true },
+    { "name": "$filter", "category": "Core", "group": "collection", "paramForm": "object", "requiredArgs": ["where"], "optionalArgs": ["input", "as"], "returns": "array", "pure": true, "deterministic": true },
+    { "name": "$reduce", "category": "Core", "group": "collection", "paramForm": "object", "requiredArgs": ["acc", "initial", "value"], "optionalArgs": ["input", "as"], "returns": "any", "pure": true, "deterministic": true },
     { "name": "$concat", "category": "Core", "group": "string", "paramForm": "array", "minItems": 1, "returns": "string", "pure": true, "deterministic": true },
     { "name": "$date", "category": "Core", "group": "conversion", "paramForm": "scalar", "returns": "string", "pure": true, "deterministic": true },
     { "name": "$number", "category": "Core", "group": "conversion", "paramForm": "scalar", "returns": "number", "pure": true, "deterministic": true },
@@ -38,22 +38,22 @@
     { "name": "$min", "category": "Standard", "group": "number", "paramForm": "array", "returns": "number|string|MISSING", "pure": true, "deterministic": true },
     { "name": "$max", "category": "Standard", "group": "number", "paramForm": "array", "returns": "number|string|MISSING", "pure": true, "deterministic": true },
 
-    { "name": "$groupBy", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "as", "key"], "returns": "object", "pure": true, "deterministic": true },
-    { "name": "$keyBy", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "as", "key"], "returns": "object", "pure": true, "deterministic": true },
+    { "name": "$groupBy", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["key"], "optionalArgs": ["input", "as"], "returns": "object", "pure": true, "deterministic": true },
+    { "name": "$keyBy", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["key"], "optionalArgs": ["input", "as"], "returns": "object", "pure": true, "deterministic": true },
     { "name": "$uniq", "category": "Standard", "group": "collection", "paramForm": "array", "returns": "array", "pure": true, "deterministic": true },
-    { "name": "$uniqBy", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "as", "key"], "returns": "array", "pure": true, "deterministic": true },
-    { "name": "$sortBy", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "as", "key"], "returns": "array", "pure": true, "deterministic": true },
-    { "name": "$orderBy", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "as", "key"], "optionalArgs": ["direction"], "returns": "array", "pure": true, "deterministic": true },
+    { "name": "$uniqBy", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["key"], "optionalArgs": ["input", "as"], "returns": "array", "pure": true, "deterministic": true },
+    { "name": "$sortBy", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["key"], "optionalArgs": ["input", "as"], "returns": "array", "pure": true, "deterministic": true },
+    { "name": "$orderBy", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["key"], "optionalArgs": ["input", "as", "direction"], "returns": "array", "pure": true, "deterministic": true },
     { "name": "$flatten", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["input"], "optionalArgs": ["depth"], "returns": "array", "pure": true, "deterministic": true },
     { "name": "$chunk", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "size"], "returns": "array", "pure": true, "deterministic": true },
     { "name": "$compact", "category": "Standard", "group": "collection", "paramForm": "array", "returns": "array", "pure": true, "deterministic": true },
-    { "name": "$find", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "as", "where"], "returns": "any|MISSING", "pure": true, "deterministic": true },
+    { "name": "$find", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["where"], "optionalArgs": ["input", "as"], "returns": "any|MISSING", "pure": true, "deterministic": true },
     { "name": "$includes", "category": "Standard", "group": "collection", "paramForm": "object", "requiredArgs": ["input", "value"], "returns": "boolean", "pure": true, "deterministic": true },
 
     { "name": "$pick", "category": "Standard", "group": "object", "paramForm": "object", "requiredArgs": ["input", "keys"], "returns": "object", "pure": true, "deterministic": true },
     { "name": "$omit", "category": "Standard", "group": "object", "paramForm": "object", "requiredArgs": ["input", "keys"], "returns": "object", "pure": true, "deterministic": true },
     { "name": "$merge", "category": "Standard", "group": "object", "paramForm": "array", "minItems": 1, "returns": "object", "pure": true, "deterministic": true },
     { "name": "$size", "category": "Standard", "group": "object", "paramForm": "any", "returns": "number", "pure": true, "deterministic": true },
-    { "name": "$countBy", "category": "Standard", "group": "object", "paramForm": "object", "requiredArgs": ["input", "as", "key"], "returns": "object", "pure": true, "deterministic": true }
+    { "name": "$countBy", "category": "Standard", "group": "object", "paramForm": "object", "requiredArgs": ["key"], "optionalArgs": ["input", "as"], "returns": "object", "pure": true, "deterministic": true }
   ]
 }

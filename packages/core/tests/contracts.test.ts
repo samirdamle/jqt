@@ -612,4 +612,33 @@ describe("additional contract coverage (queries, projections, arrays, JSON Schem
       ["UNKNOWN_INPUT_PATH", "$.:"],
     ]);
   });
+
+  it("checks +, |> and loops without as (ADR-0014)", () => {
+    const inShape: JqtShape = { name: "string", age: "number", items: [{ id: "number" }] };
+    expectJqtError(
+      () => compile({ "=": { x: { "+": ["@name", "@age"] } } }, { in: inShape }),
+      "CONTRACT_ERROR",
+      "validate",
+      '$.=.x["+"]',
+    );
+    expectJqtError(
+      () => compile({ "=": { x: { "+": ["@items", { a: 1 }] } } }, { in: inShape }),
+      "CONTRACT_ERROR",
+      "validate",
+    );
+    const warnings = (doc: unknown) =>
+      compile(doc, { in: inShape }).diagnostics.map((d) => [d.code, d.path]);
+    expect(
+      warnings({
+        "=": {
+          a: { "|>": ["@items", { $map: { value: "@ghost" } }] },
+          b: { $filter: { input: "@items", where: { id: { ">": 1 }, nope: { "==": 1 } } } },
+          c: { "+": ["@age", 1] },
+        },
+      }),
+    ).toEqual([
+      ["UNKNOWN_INPUT_PATH", '$.=.a["|>"][1].$map.value'],
+      ["UNKNOWN_INPUT_PATH", "$.=.b.$filter.where.nope"],
+    ]);
+  });
 });
