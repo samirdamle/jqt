@@ -18,6 +18,7 @@ Read the relevant section of [`docs/plans/jqt-proposal.md`](docs/plans/jqt-propo
 - **v1 standard library (`Core`/`Standard`) and extension contract:** read [`docs/spec/03-stdlib-v1.md`](docs/spec/03-stdlib-v1.md).
 - **Language-agnostic JSON conformance suite:** read [`conformance/README.md`](conformance/README.md) and [`conformance/case.schema.json`](conformance/case.schema.json).
 - **Design principles and decision index:** read §12 and §13.
+- **What to build next:** read [`docs/plans/roadmap.md`](docs/plans/roadmap.md). Its items are proposals: get the user's decision and write an ADR before building one.
 
 ## Core Architecture
 

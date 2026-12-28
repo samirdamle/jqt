@@ -13,6 +13,7 @@ A JQT document is a JSON object with `?` (a predicate that picks which documents
 | Path | What it holds |
 |---|---|
 | `docs/plans/jqt-proposal.md` | Original vision; §13 holds the decision table |
+| `docs/plans/roadmap.md` | Proposed next steps after v1 (1.0 freeze, parameters, AI-agent tooling, performance, editors, more implementations); each item needs an ADR before it is built |
 | `docs/adr/0001`–`0017` | Accepted decisions (0006 playground, 0007 TS tooling, 0008 v1 hardening and compile API, 0009 `$stats` pack, 0010 typed contracts, 0011 conditionals and `$cases`, 0012 `=` / `==` / `...` symbols, 0013 `&&` / `\|\|`, 0014 `+` / `??` / `\|>` and optional loop `as` / `input`, 0015 `..` recursive descent, 0016 text / number / date / collection functions, 0017 missing top-level result is `null`) |
 | `docs/spec/01`–`04` + `*.json` | Normative grammar, truth tables, stdlib (17 Core + 53 Standard = 70), stats pack (12); JSON Schema and machine-readable manifests |
 | `conformance/cases/*.json` | 197 language-agnostic cases (188 core + 9 stats; `08-conditionals-symbols.json` covers ADR-0011–0013, `09-shorthand-operators.json` covers ADR-0014, `10-recursive-descent.json` covers ADR-0015, `11-everyday-functions.json` covers ADR-0016); also feed the playground gallery |

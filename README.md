@@ -230,6 +230,7 @@ Exit codes: `0` success/match, `1` noMatch (single-document mode), `2` structure
 - **Architecture decisions:** [`docs/adr/README.md`](docs/adr/README.md) (`ADR-0001`–`ADR-0017`)
 - **Language-agnostic conformance suite:** [`conformance/README.md`](conformance/README.md) (197 deterministic cases, including the opt-in `$stats` pack)
 - **Security model:** [`SECURITY.md`](SECURITY.md)
+- **Roadmap (proposed, not yet decided):** [`docs/plans/roadmap.md`](docs/plans/roadmap.md)
 
 ## License
 
